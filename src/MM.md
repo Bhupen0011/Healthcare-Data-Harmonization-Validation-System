@@ -1,0 +1,16794 @@
+<details>
+    <summary><b>Sprint-1</b></summary>
+
+Excellent. This is exactly how I wanted us to approach it.
+
+From now on, I'm going to mentor you like you're a junior data engineer joining a team. I'll explain not only "what" we're building, but "why" we're building it that way. Along the way, I'll point out interview questions, trade-offs, and how a senior engineer thinks about the problem.
+
+---
+
+# Sprint 1: Project Foundation
+
+Today our goal is not to write ETL code.
+
+Our goal is to build the foundation.
+
+Many beginners think software development starts with code.
+
+It doesn't.
+
+It starts with architecture.
+
+Think of constructing a hospital. You don't install medical equipment before laying the foundation.
+
+The same principle applies here.
+
+---
+
+# What are we building?
+
+Imagine the Ministry of Health receives data from three hospitals every night.
+
+Hospital A exports:
+
+```
+patients.csv
+```
+
+Hospital B exports:
+
+```
+patients.xlsx
+```
+
+Hospital C exposes:
+
+```
+patients.json
+```
+
+Our system will automatically:
+
+```
+Extract
+        ↓
+Transform
+        ↓
+Validate
+        ↓
+Load
+        ↓
+PostgreSQL
+```
+
+Later we'll introduce:
+
+```
+Airflow
+```
+
+to schedule this every night.
+
+Eventually the architecture will look like this:
+
+```text
+                    CSV
+                     │
+                     │
+                 Excel Files
+                     │
+                     │
+                  JSON Files
+                     │
+                     ▼
+              Extract Layer
+                     │
+                     ▼
+             Transform Layer
+                     │
+                     ▼
+             Validation Layer
+                     │
+                     ▼
+                Load Layer
+                     │
+                     ▼
+          PostgreSQL Data Warehouse
+                     │
+             Analytics Tables
+                     │
+                  Dashboards
+```
+
+Notice something.
+
+Every layer has exactly one responsibility.
+
+This is one of the most important engineering principles you'll learn.
+
+> A module should have one reason to change.
+
+Interviewers love asking about this because it leads into discussions of maintainability and testing.
+
+---
+
+# Choosing a Project Structure
+
+A common beginner project looks like this:
+
+```
+project/
+    main.py
+    helper.py
+    utils.py
+```
+
+It works...
+
+...until the project grows to 20 files.
+
+Then everything becomes difficult to navigate.
+
+Instead, we'll organize the project by responsibility.
+
+```
+healthcare-data-integration-etl/
+│
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   └── reports/
+│
+├── src/
+│   ├── extract/
+│   ├── transform/
+│   ├── validate/
+│   ├── load/
+│   ├── database/
+│   ├── utils/
+│   └── config/
+│
+├── tests/
+│
+├── logs/
+│
+├── docs/
+│
+├── .env.example
+├── .gitignore
+├── README.md
+├── requirements.txt
+└── main.py
+```
+
+Let's understand every folder.
+
+---
+
+## data/
+
+Stores datasets.
+
+```
+raw/
+```
+
+Original files.
+
+Never modify these.
+
+Think of them as evidence.
+
+If something goes wrong later, you always have the originals.
+
+---
+
+```
+processed/
+```
+
+Cleaned datasets.
+
+These are ready to load.
+
+---
+
+```
+reports/
+```
+
+Validation reports.
+
+For example:
+
+```
+validation_report_2026_07_17.csv
+```
+
+showing:
+
+```
+Missing IDs
+
+Duplicate Patients
+
+Invalid Dates
+
+Negative Ages
+```
+
+---
+
+## src/
+
+Contains all application code.
+
+You'll notice something.
+
+We don't have
+
+```
+helpers.py
+```
+
+or
+
+```
+utilities.py
+```
+
+with hundreds of unrelated functions.
+
+Everything has a clear home.
+
+---
+
+### extract/
+
+Responsible only for reading data.
+
+Examples:
+
+```
+csv_extractor.py
+
+excel_extractor.py
+
+json_extractor.py
+```
+
+They never clean data.
+
+They never validate data.
+
+They only read.
+
+---
+
+### transform/
+
+Responsible for cleaning.
+
+Examples:
+
+```
+normalize_gender()
+
+parse_dates()
+
+remove_duplicates()
+```
+
+---
+
+### validate/
+
+Checks whether data is acceptable.
+
+Examples:
+
+```
+patient_id exists
+
+date format valid
+
+age >= 0
+
+gender valid
+```
+
+---
+
+### load/
+
+Everything related to PostgreSQL.
+
+Nothing else.
+
+---
+
+### database/
+
+Contains:
+
+- database connection
+- SQLAlchemy engine
+- sessions
+- models
+
+---
+
+### utils/
+
+Reusable pieces.
+
+Examples:
+
+- logger
+- file utilities
+- date helpers
+
+---
+
+### config/
+
+Configuration.
+
+Environment variables.
+
+Settings.
+
+Database URLs.
+
+---
+
+## logs/
+
+Application logs.
+
+Example:
+
+```
+etl.log
+```
+
+Instead of:
+
+```
+print("Error")
+```
+
+we'll write structured logs like:
+
+```
+INFO  Connected to PostgreSQL
+
+INFO  Reading CSV
+
+WARNING 12 duplicate records removed
+
+ERROR Invalid patient ID
+```
+
+This becomes invaluable when troubleshooting.
+
+---
+
+## docs/
+
+Architecture.
+
+Flow diagrams.
+
+Design decisions.
+
+Future developers shouldn't have to reverse-engineer the project.
+
+---
+
+## tests/
+
+Every production project should include tests.
+
+We'll add them after the pipeline is working.
+
+---
+
+# Why `src/`?
+
+This is a common interview question.
+
+Without `src/`:
+
+```
+README.md
+
+main.py
+
+database.py
+
+loader.py
+
+transform.py
+
+extract.py
+
+...
+```
+
+The project root becomes cluttered.
+
+With `src/`:
+
+```
+root
+
+documentation
+
+configuration
+
+application code
+```
+
+are clearly separated.
+
+Many Python teams use this layout because it scales well.
+
+---
+
+# Our First Real Commit
+
+Now we create the directory structure and placeholder files.
+
+```bash
+mkdir -p data/raw data/processed data/reports
+mkdir -p src/extract src/transform src/validate src/load src/database src/utils src/config
+mkdir tests docs logs
+
+touch README.md
+touch requirements.txt
+touch .gitignore
+touch .env.example
+touch main.py
+```
+
+---
+
+# Interview Insight
+
+Here's a question you might get:
+
+> Why did you separate Extract, Transform, Validate, and Load into different modules?
+
+A strong answer is:
+
+> "Each stage has a single responsibility. Separating them improves maintainability, testing, and reuse. For example, if the data source changes from CSV to an API, only the Extract layer changes. If business rules change, only the Transform or Validation layer changes. This reduces coupling and makes the pipeline easier to extend."
+
+That's the kind of reasoning that distinguishes someone who understands architecture from someone who only knows syntax.
+
+---
+
+We're officially building this as a production-grade data engineering project. The next milestone is one of the most important because we'll set up the Python environment, dependency management, code quality tools, and configuration in a way that mirrors what you'd find on a professional engineering team. From that point onward, every feature we add will fit into a solid foundation.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-2</b></summary>
+
+Perfect. Before writing any ETL logic, we need to establish our development environment. This is another area where interviewers often separate people who have built projects from those who only followed tutorials.
+
+# Sprint 2: Python Environment & Dependency Management
+
+## Step 1: Create a Virtual Environment
+
+Inside the project root:
+
+```bash
+python -m venv .venv
+```
+
+Activate it:
+
+### Windows PowerShell
+
+```bash
+.venv\Scripts\Activate.ps1
+```
+
+### Git Bash
+
+```bash
+source .venv/Scripts/activate
+```
+
+### Linux/macOS
+
+```bash
+source .venv/bin/activate
+```
+
+You should now see:
+
+```bash
+(.venv)
+```
+
+at the beginning of your terminal prompt.
+
+---
+
+## Why use a virtual environment?
+
+Imagine:
+
+Project A:
+
+```text
+pandas==2.1
+```
+
+Project B:
+
+```text
+pandas==3.0
+```
+
+Without virtual environments, dependencies from one project can break another.
+
+A virtual environment gives each project its own isolated dependencies.
+
+Interview question:
+
+> Why use virtual environments?
+
+Answer:
+
+> Virtual environments isolate project dependencies, prevent version conflicts, improve reproducibility, and ensure every developer runs the project with the same package versions.
+
+---
+
+# Step 2: Create `.gitignore`
+
+Add:
+
+```gitignore
+# Virtual environments
+.venv/
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Logs
+logs/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test coverage
+.coverage
+htmlcov/
+
+# Pytest cache
+.pytest_cache/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+```
+
+---
+
+## Why don't we commit `.venv`?
+
+Because:
+
+- It is huge.
+- It differs across operating systems.
+- Dependencies belong in `requirements.txt`.
+- Every developer should generate it locally.
+
+---
+
+# Step 3: Install Our Initial Dependencies
+
+```bash
+pip install pandas
+pip install sqlalchemy
+pip install psycopg2-binary
+pip install python-dotenv
+pip install openpyxl
+```
+
+Instead of installing one by one, you can also do:
+
+```bash
+pip install pandas sqlalchemy psycopg2-binary python-dotenv openpyxl
+```
+
+---
+
+## Why each dependency?
+
+### pandas
+
+For reading and transforming datasets.
+
+```python
+pd.read_csv()
+pd.read_excel()
+pd.read_json()
+```
+
+---
+
+### sqlalchemy
+
+Database ORM and connection management.
+
+We'll use it to interact with PostgreSQL cleanly.
+
+---
+
+### psycopg2-binary
+
+PostgreSQL driver.
+
+SQLAlchemy uses it underneath to communicate with PostgreSQL.
+
+---
+
+### python-dotenv
+
+Loads environment variables from `.env`.
+
+Never hardcode:
+
+```python
+password = "admin123"
+```
+
+We'll instead use:
+
+```python
+DATABASE_URL=...
+```
+
+---
+
+### openpyxl
+
+Allows Pandas to read Excel files.
+
+Without it:
+
+```python
+pd.read_excel()
+```
+
+fails.
+
+---
+
+# Step 4: Freeze Dependencies
+
+After installation:
+
+```bash
+pip freeze > requirements.txt
+```
+
+This creates reproducible environments.
+
+Another developer only needs:
+
+```bash
+pip install -r requirements.txt
+```
+
+---
+
+# Current Project State
+
+```text
+healthcare-data-integration-etl/
+│
+├── data/
+├── docs/
+├── logs/
+├── src/
+├── tests/
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── README.md
+└── main.py
+```
+
+And now:
+
+```text
+✔ Virtual environment
+✔ Dependency management
+✔ PostgreSQL driver
+✔ Pandas
+✔ SQLAlchemy
+✔ dotenv
+✔ Excel support
+✔ Git ignore rules
+```
+
+This is already much closer to how a real Python data engineering project starts than most ETL tutorials.
+
+Next, we'll configure environment variables and PostgreSQL, then build our first production-grade database connection layer. That database layer will remain untouched while the entire ETL pipeline grows around it, which is exactly what good architecture aims for.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-3</b></summary>
+
+Excellent. This is where our project starts looking like something you'd find inside a real company.
+
+Up to now we've prepared the workspace.
+
+Now we're going to answer a question every ETL project has to solve:
+
+> "How does the application know which database to connect to?"
+
+Many beginners write something like this:
+
+```python
+connection = psycopg2.connect(
+    host="localhost",
+    database="healthcare_db",
+    user="postgres",
+    password="1234"
+)
+```
+
+This works...
+
+...until you push the code to GitHub.
+
+Now everyone knows your database password.
+
+Never do this.
+
+---
+
+# Sprint 3: Configuration Management
+
+## What is Configuration?
+
+Configuration is information your application needs that changes depending on where it runs.
+
+For example:
+
+On your laptop
+
+```text
+Database = localhost
+```
+
+On production
+
+```text
+Database = 10.1.3.52
+```
+
+Notice something.
+
+The code is identical.
+
+Only the configuration changes.
+
+That's why we separate configuration from application logic.
+
+---
+
+# Step 1
+
+Let's create our configuration files.
+
+Inside:
+
+```
+src/config/
+```
+
+create
+
+```
+settings.py
+```
+
+Our project now becomes
+
+```
+src/
+
+    config/
+
+        settings.py
+```
+
+---
+
+# Why "settings.py"?
+
+Because later it will become the single place responsible for loading:
+
+- Database URL
+
+- Log level
+
+- Data folders
+
+- API URLs
+
+- Batch size
+
+- Retry counts
+
+- Timeouts
+
+Instead of searching your project for
+
+```
+localhost
+```
+
+you'll simply open
+
+```
+settings.py
+```
+
+---
+
+# Step 2
+
+Create
+
+```
+.env
+```
+
+This file is NOT committed.
+
+Inside it:
+
+```text
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_NAME=healthcare_dw
+DATABASE_USER=postgres
+DATABASE_PASSWORD=your_password
+```
+
+Notice we separated every value.
+
+Later we'll assemble them into a connection string.
+
+---
+
+# Why not only store DATABASE_URL?
+
+Because beginners learn more from seeing every component individually.
+
+Eventually we'll generate
+
+```
+postgresql://postgres:password@localhost:5432/healthcare_dw
+```
+
+from these pieces.
+
+Understanding this makes debugging much easier.
+
+---
+
+# Step 3
+
+Update
+
+```
+.env.example
+```
+
+This file IS committed.
+
+```text
+DATABASE_HOST=localhost
+DATABASE_PORT=5432
+DATABASE_NAME=healthcare_dw
+DATABASE_USER=your_username
+DATABASE_PASSWORD=your_password
+```
+
+Never commit real secrets.
+
+Only placeholders.
+
+This tells another developer
+
+> "Here's what environment variables you need."
+
+---
+
+# Step 4
+
+Now let's write our first production Python module.
+
+`src/config/settings.py`
+
+```python
+from dataclasses import dataclass
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_host: str
+    database_port: int
+    database_name: str
+    database_user: str
+    database_password: str
+
+
+settings = Settings(
+    database_host=os.getenv("DATABASE_HOST", "localhost"),
+    database_port=int(os.getenv("DATABASE_PORT", 5432)),
+    database_name=os.getenv("DATABASE_NAME", "healthcare_dw"),
+    database_user=os.getenv("DATABASE_USER", "postgres"),
+    database_password=os.getenv("DATABASE_PASSWORD", ""),
+)
+```
+
+---
+
+## Why a `dataclass`?
+
+You might wonder why we didn't do this:
+
+```python
+DATABASE_HOST = ...
+DATABASE_PORT = ...
+```
+
+We could.
+
+But a dataclass gives us a structured configuration object.
+
+Later we can write:
+
+```python
+settings.database_name
+```
+
+instead of
+
+```python
+os.getenv(...)
+```
+
+everywhere.
+
+One source of truth.
+
+---
+
+## Why `frozen=True`?
+
+This makes the object immutable.
+
+Once loaded:
+
+```python
+settings.database_host
+```
+
+cannot accidentally become
+
+```python
+settings.database_host = "google.com"
+```
+
+Configuration should not change while the application is running.
+
+---
+
+# Step 5
+
+Let's verify everything works.
+
+Update `main.py` temporarily:
+
+```python
+from src.config.settings import settings
+
+
+def main():
+    print(settings)
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Run
+
+```bash
+python main.py
+```
+
+You should see something like
+
+```
+Settings(
+    database_host='localhost',
+    database_port=5432,
+    database_name='healthcare_dw',
+    database_user='postgres',
+    database_password='********'
+)
+```
+
+(Your password will display as plain text unless you customize the representation. We'll improve that later.)
+
+---
+
+# Why are we testing so early?
+
+Because every layer should be verified before building on top of it.
+
+Imagine spending two days building an ETL pipeline only to discover your environment variables never loaded correctly.
+
+Professional teams validate each layer as they go.
+
+---
+
+# Git Commit
+
+```bash
+git add .
+
+git commit -m "feat: add environment-based application configuration"
+```
+
+Notice we switched from `chore` to `feat`.
+
+Why?
+
+Because this commit introduces actual application functionality. The application now knows how to load its configuration, which is a user-facing capability of the system, even though it's foundational.
+
+---
+
+# Interview Discussion
+
+Here's a question I often ask junior engineers:
+
+> "Why don't you call `os.getenv()` everywhere you need a configuration value?"
+
+A strong answer would be:
+
+> "I centralize configuration in a dedicated settings module so the application has a single source of truth. It avoids duplicated environment lookups, improves readability, makes testing easier by allowing the settings object to be mocked or replaced, and keeps configuration separate from business logic."
+
+That answer shows you understand software design, not only Python syntax.
+
+---
+
+### Before we continue
+
+The next sprint is where the ETL project truly begins. We'll install PostgreSQL, create our data warehouse schema, learn why ETL projects use staging tables, and build a reusable database connection layer with SQLAlchemy. That database layer will support every extraction, transformation, and loading step that follows. This is also where you'll start learning concepts such as transactions, connection pooling, sessions, and why data engineers rarely write raw database connection code throughout their projects.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-4</b></summary>
+
+This is my favorite part because we're about to build the foundation that every ETL pipeline depends on.
+
+From this point forward, think like a data engineer, not a Python developer.
+
+A Python developer asks:
+
+> "How do I connect to PostgreSQL?"
+
+A data engineer asks:
+
+> "How should I design the warehouse so millions of records remain manageable?"
+
+Those are two very different questions.
+
+---
+
+# Sprint 4: Designing the Data Warehouse
+
+Before writing SQLAlchemy code, we need to answer another important question.
+
+## What data are we integrating?
+
+Remember our scenario.
+
+Three hospitals send patient records every night.
+
+Hospital A
+
+```text
+patients.csv
+```
+
+Hospital B
+
+```text
+patients.xlsx
+```
+
+Hospital C
+
+```text
+patients.json
+```
+
+They don't all follow the same format.
+
+Hospital A
+
+| Patient ID | Name  | Gender | Birth Date |
+| ---------- | ----- | ------ | ---------- |
+| P001       | Alice | F      | 1999-01-15 |
+
+Hospital B
+
+| ID   | Full Name   | Sex    | DOB        |
+| ---- | ----------- | ------ | ---------- |
+| P001 | Alice Smith | Female | 15/01/1999 |
+
+Hospital C
+
+```json
+{
+  "patient_id": "P001",
+  "patient_name": "Alice Smith",
+  "gender": "female",
+  "date_of_birth": "1999-01-15"
+}
+```
+
+Our ETL pipeline will standardize these into one format.
+
+---
+
+# Where do we put the raw data?
+
+Many beginners load directly into the final table.
+
+Don't.
+
+Professional ETL pipelines almost always use a staging layer.
+
+The flow becomes:
+
+```text
+CSV / Excel / JSON
+          │
+          ▼
+     Staging Tables
+          │
+          ▼
+ Transformation
+          │
+          ▼
+ Validation
+          │
+          ▼
+ Warehouse Tables
+```
+
+Why?
+
+Suppose today's data contains 50,000 records.
+
+One thousand are invalid.
+
+If you loaded directly into production tables, you've already polluted your warehouse.
+
+Instead:
+
+```
+Raw Data
+
+↓
+
+Staging
+
+↓
+
+Validate
+
+↓
+
+Warehouse
+```
+
+The warehouse only receives trusted data.
+
+This is an important interview topic.
+
+---
+
+# Our Database Design
+
+We'll keep it simple but realistic.
+
+```
+healthcare_dw
+
+│
+
+├── staging_patients
+
+├── patients
+
+├── etl_job_runs
+
+└── data_quality_reports
+```
+
+Let's examine each table.
+
+---
+
+## staging_patients
+
+Temporary storage.
+
+Contains exactly what hospitals send.
+
+No cleaning.
+
+No transformations.
+
+Purpose:
+
+- Debugging
+- Auditing
+- Validation
+
+---
+
+## patients
+
+Final warehouse table.
+
+Every record is:
+
+- Clean
+- Valid
+- Standardized
+- Analytics-ready
+
+---
+
+## etl_job_runs
+
+Tracks every pipeline execution.
+
+Example
+
+| Run ID | Started | Finished | Status  |
+| ------ | ------- | -------- | ------- |
+| 1      | 08:00   | 08:01    | Success |
+
+Large companies always monitor ETL jobs.
+
+If someone asks:
+
+> "Did yesterday's pipeline run?"
+
+The answer comes from this table.
+
+---
+
+## data_quality_reports
+
+Stores validation results.
+
+Example
+
+| Rule               | Failed |
+| ------------------ | ------ |
+| Missing IDs        | 5      |
+| Invalid DOB        | 12     |
+| Duplicate Patients | 8      |
+
+Instead of searching log files, analysts query this table.
+
+---
+
+# Folder Structure Update
+
+Our project grows.
+
+```
+src/
+
+    database/
+
+        connection.py
+
+        models.py
+
+        init_db.py
+```
+
+Notice something.
+
+Each file has one job.
+
+```
+connection.py
+```
+
+Creates database connections.
+
+---
+
+```
+models.py
+```
+
+Defines tables.
+
+---
+
+```
+init_db.py
+```
+
+Creates the database schema.
+
+Single Responsibility Principle again.
+
+---
+
+# SQLAlchemy Architecture
+
+We'll use SQLAlchemy because it separates concerns cleanly.
+
+```
+Application
+
+↓
+
+SQLAlchemy ORM
+
+↓
+
+PostgreSQL Driver
+
+↓
+
+PostgreSQL
+```
+
+We write Python.
+
+SQLAlchemy translates it into SQL.
+
+The PostgreSQL driver sends the SQL to the database.
+
+---
+
+# Why SQLAlchemy?
+
+Interview question:
+
+> "Why not use psycopg2 directly?"
+
+A good answer:
+
+- Cleaner code
+- Easier maintenance
+- Connection pooling
+- Transaction management
+- Database portability
+- ORM support when appropriate
+- Strong ecosystem
+
+We still use `psycopg2` underneath, but SQLAlchemy manages much of the repetitive work.
+
+---
+
+# What Happens Next?
+
+The next sprint is where we'll write our first "real" backend code.
+
+We'll build:
+
+```
+Database Engine
+
+↓
+
+Session Factory
+
+↓
+
+Connection Test
+
+↓
+
+Automatic Schema Creation
+```
+
+You'll learn:
+
+- What an engine is
+- What a session is
+- Why sessions are not connections
+- What connection pooling is
+- How transactions work
+- Why ETL pipelines rely on transactions to protect data integrity
+- How SQLAlchemy organizes database access
+
+This is where the project starts to feel like a production data engineering system rather than a collection of scripts.
+
+One small suggestion before we move on: after a few more foundational sprints, we'll create our first sample datasets and run the pipeline end to end. Seeing data move from raw files into a PostgreSQL warehouse will make every concept we've covered feel much more concrete and easier to remember.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+<summary><b>Sprint-5</b></summary>
+
+This is the point where we stop talking about architecture and start building the engine that powers the entire ETL pipeline.
+
+Everything we build after this will rely on the database layer.
+
+This is exactly why we're spending time getting it right.
+
+---
+
+# Sprint 5: Building the Database Layer
+
+## First, let's answer a question.
+
+Suppose I ask you:
+
+> "How does SQLAlchemy talk to PostgreSQL?"
+
+Many people answer:
+
+> "Through a connection."
+
+That's true, but incomplete.
+
+The flow is actually:
+
+```text
+Your Python Code
+        │
+        ▼
+SQLAlchemy Session
+        │
+        ▼
+SQLAlchemy Engine
+        │
+        ▼
+Connection Pool
+        │
+        ▼
+psycopg2 Driver
+        │
+        ▼
+PostgreSQL
+```
+
+Every layer has a purpose.
+
+Let's understand each one.
+
+---
+
+# The Engine
+
+Think of the Engine as the application's gateway to the database.
+
+It knows:
+
+- Which database we're using.
+- Where it's located.
+- Which driver to use.
+- How to create connections.
+- How to reuse existing connections.
+
+It does not execute your business logic.
+
+It simply manages access to the database.
+
+Interview question:
+
+> What is a SQLAlchemy Engine?
+
+Answer:
+
+> The Engine is the central object responsible for managing database connectivity. It creates and manages a pool of database connections and serves as the entry point for communicating with the database.
+
+---
+
+# Why Connection Pooling?
+
+Imagine 100 users start the ETL job at the same time.
+
+Without pooling:
+
+```text
+Request 1 → Open Connection
+Request 2 → Open Connection
+Request 3 → Open Connection
+...
+```
+
+Opening database connections is expensive.
+
+Instead:
+
+```text
+Pool
+
+Connection 1
+Connection 2
+Connection 3
+Connection 4
+
+Reuse
+Reuse
+Reuse
+Reuse
+```
+
+The Engine keeps a pool of reusable connections.
+
+This is one reason SQLAlchemy scales well.
+
+---
+
+# Creating `connection.py`
+
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from src.config.settings import settings
+
+DATABASE_URL = (
+    f"postgresql://{settings.database_user}:"
+    f"{settings.database_password}@"
+    f"{settings.database_host}:"
+    f"{settings.database_port}/"
+    f"{settings.database_name}"
+)
+
+engine = create_engine(
+    DATABASE_URL,
+    echo=False,
+    future=True,
+)
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+)
+```
+
+---
+
+## Let's understand every line.
+
+### `DATABASE_URL`
+
+This builds:
+
+```text
+postgresql://postgres:password@localhost:5432/healthcare_dw
+```
+
+This is the standard PostgreSQL connection string.
+
+---
+
+### `create_engine()`
+
+This creates the Engine.
+
+Notice something important.
+
+It does not connect immediately.
+
+It waits until the first query.
+
+This behavior is called lazy connection.
+
+Interview question:
+
+> Does `create_engine()` immediately connect to PostgreSQL?
+
+Answer:
+
+> No. SQLAlchemy creates the Engine immediately, but establishes a database connection only when one is first needed.
+
+---
+
+### `echo=False`
+
+If you change it to:
+
+```python
+echo=True
+```
+
+Every SQL query appears in the terminal.
+
+Very useful while learning.
+
+Later we'll replace this with structured logging.
+
+---
+
+### `future=True`
+
+Enables SQLAlchemy's modern 2.x behavior.
+
+Good practice for new projects.
+
+---
+
+# What is `SessionLocal`?
+
+This confuses many beginners.
+
+A Session is not a database connection.
+
+Think of it like this.
+
+```text
+Engine
+      │
+Creates Sessions
+      │
+Session performs work
+      │
+Connection borrowed from pool
+      │
+Connection returned to pool
+```
+
+The Session manages your interaction with the database.
+
+It tracks:
+
+- Inserts
+- Updates
+- Deletes
+- Transactions
+
+Interview question:
+
+> Why don't we use the Engine directly?
+
+Answer:
+
+> Because the Session provides a higher-level interface for working with the database. It manages transactions, tracks object changes, and coordinates communication with the Engine.
+
+---
+
+# Why `autocommit=False`?
+
+Imagine this ETL job.
+
+```text
+Insert Patient
+
+Insert Visit
+
+Insert Laboratory Result
+```
+
+Then suddenly:
+
+```text
+Power Failure
+```
+
+Without transactions:
+
+```text
+Patient inserted
+
+Visit inserted
+
+Laboratory missing
+```
+
+The database becomes inconsistent.
+
+Instead:
+
+```text
+BEGIN
+
+Insert Patient
+
+Insert Visit
+
+Insert Lab
+
+COMMIT
+```
+
+If anything fails:
+
+```text
+ROLLBACK
+```
+
+Everything is undone.
+
+This is one of the most important guarantees in ETL.
+
+Either all related data is loaded, or none of it is.
+
+---
+
+# Testing the Connection
+
+Create a temporary `main.py`.
+
+```python
+from sqlalchemy import text
+
+from src.database.connection import engine
+
+
+def main():
+    with engine.connect() as connection:
+        result = connection.execute(text("SELECT version();"))
+
+        print(result.scalar())
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Run:
+
+```bash
+python main.py
+```
+
+Expected output:
+
+```text
+PostgreSQL 17.x ...
+```
+
+If you see the PostgreSQL version, your Engine works.
+
+---
+
+# What if it fails?
+
+This is another interview opportunity.
+
+Suppose you get:
+
+```text
+OperationalError
+```
+
+How would you debug?
+
+A systematic approach:
+
+1. Is PostgreSQL running?
+2. Does the database exist?
+3. Is the username correct?
+4. Is the password correct?
+5. Is the port correct?
+6. Is the `.env` file loading?
+7. Can I connect using `psql`?
+
+Interviewers value this methodical troubleshooting process.
+
+---
+
+# What We've Built So Far
+
+```text
+src/
+
+config/
+    settings.py
+
+database/
+    connection.py
+    models.py
+    init_db.py
+```
+
+We now have:
+
+- Configuration management.
+- Environment-based settings.
+- PostgreSQL connection.
+- SQLAlchemy Engine.
+- Session factory.
+- Connection pooling.
+- Transaction support.
+
+Notice that we still haven't created a single table. That's intentional.
+
+A common mistake is to jump straight into writing SQL. Experienced engineers first establish reliable connectivity. Only then do they define the schema.
+
+## Next Sprint: Designing the Warehouse Schema
+
+This is where the project starts to resemble a real healthcare data warehouse. We'll design the tables, discuss normalization versus denormalization, explain why ETL pipelines often use staging tables, define SQLAlchemy models, and automatically create the database schema. By the end of that sprint, you'll have a functioning PostgreSQL warehouse ready to receive healthcare data.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-6</b></summary>
+
+Awesome. We've reached the point where we're no longer building infrastructure. We're now designing the data model.
+
+This is one of the most important parts of the project because **bad database design is expensive to fix later**.
+
+A senior data engineer spends far more time thinking about the schema than writing code.
+
+---
+
+# Sprint 6: Designing the Data Warehouse Schema
+
+Let's pause coding for a minute and think like engineers.
+
+## The question
+
+If the Ministry of Health asks:
+
+> "How many patients visited Hospital A last month?"
+
+Where does that information come from?
+
+It comes from data that was extracted from many systems, standardized, validated, and stored in a warehouse.
+
+Our warehouse is going to be the **single source of truth**.
+
+---
+
+# OLTP vs OLAP
+
+Before creating tables, you need one concept every ETL engineer should know.
+
+There are two kinds of databases.
+
+## OLTP (Operational Database)
+
+This is where day-to-day work happens.
+
+Example:
+
+A receptionist registers a patient.
+
+A doctor updates a diagnosis.
+
+A nurse records a vaccination.
+
+Characteristics:
+
+- Many inserts
+- Many updates
+- Small transactions
+- Fast writes
+- Supports daily operations
+
+Example:
+
+```text
+Hospital Management System
+```
+
+---
+
+## OLAP (Data Warehouse)
+
+This is where analysts work.
+
+Nobody edits patient records here.
+
+Instead they ask questions like:
+
+- How many malaria cases this year?
+- Which district has the highest vaccination rate?
+- Average patient age?
+- Monthly admissions?
+
+Characteristics:
+
+- Mostly reads
+- Large analytical queries
+- Historical data
+- Optimized for reporting
+
+Our project is building an **OLAP warehouse**, not a hospital management system.
+
+This distinction comes up often in ETL interviews.
+
+---
+
+# Designing the Flow
+
+Remember our architecture.
+
+```text
+CSV
+Excel
+JSON
+      │
+      ▼
+Staging Tables
+      │
+      ▼
+Transformation
+      │
+      ▼
+Validation
+      │
+      ▼
+Warehouse Tables
+```
+
+We'll now design those tables.
+
+---
+
+# Table 1: staging_patients
+
+Purpose:
+
+Receive raw data exactly as it arrives.
+
+Example:
+
+| source_system | patient_id | full_name   | gender | dob        |
+| ------------- | ---------- | ----------- | ------ | ---------- |
+| Hospital A    | P001       | Alice       | F      | 1999-01-15 |
+| Hospital B    | P001       | Alice Smith | Female | 15/01/1999 |
+
+Notice something.
+
+We don't clean anything here.
+
+Why?
+
+Because staging is our audit trail.
+
+If tomorrow someone asks:
+
+> "Why was this patient rejected?"
+
+We inspect staging.
+
+---
+
+Suggested columns
+
+```text
+id
+source_system
+patient_id
+full_name
+gender
+date_of_birth
+phone_number
+district
+loaded_at
+```
+
+---
+
+# Table 2: patients
+
+This is our warehouse.
+
+Everything here is standardized.
+
+Example
+
+| patient_id | full_name   | gender | date_of_birth |
+| ---------- | ----------- | ------ | ------------- |
+| P001       | Alice Smith | Female | 1999-01-15    |
+
+No duplicates.
+
+No invalid dates.
+
+No inconsistent gender values.
+
+Everything is clean.
+
+---
+
+Suggested columns
+
+```text
+id
+patient_id
+full_name
+gender
+date_of_birth
+phone_number
+district
+created_at
+updated_at
+```
+
+Notice we keep timestamps.
+
+Interview question:
+
+> Why include created_at and updated_at?
+
+Answer:
+
+Because they provide auditability, support incremental processing, simplify debugging, and help identify when records were inserted or modified.
+
+---
+
+# Table 3: etl_job_runs
+
+This is one of my favorite tables.
+
+Imagine Airflow runs the pipeline every night.
+
+How do we know yesterday succeeded?
+
+This table.
+
+Example
+
+| id  | started_at | finished_at | status  | records_loaded |
+| --- | ---------- | ----------- | ------- | -------------- |
+| 17  | 00:00      | 00:01       | SUCCESS | 45,230         |
+
+Now we have monitoring.
+
+---
+
+Suggested columns
+
+```text
+id
+job_name
+started_at
+finished_at
+status
+records_processed
+records_loaded
+records_failed
+error_message
+```
+
+---
+
+# Table 4: data_quality_reports
+
+Instead of only logging validation issues, we'll store them.
+
+Example
+
+| rule               | failed |
+| ------------------ | ------ |
+| Missing IDs        | 5      |
+| Invalid DOB        | 9      |
+| Duplicate Patients | 3      |
+
+Analysts love this.
+
+Managers love this.
+
+Engineers love this.
+
+---
+
+Suggested columns
+
+```text
+id
+rule_name
+failed_records
+report_date
+notes
+```
+
+---
+
+# Final Database Design
+
+```text
+healthcare_dw
+│
+├── staging_patients
+│
+├── patients
+│
+├── etl_job_runs
+│
+└── data_quality_reports
+```
+
+Simple.
+
+Clean.
+
+Realistic.
+
+Easy to extend.
+
+---
+
+# Why not 20 tables?
+
+Because we're building a portfolio project.
+
+A good portfolio project shows engineering quality, not unnecessary complexity.
+
+Later we can add:
+
+- hospitals
+- visits
+- laboratory_results
+- vaccinations
+- diagnoses
+
+The architecture won't change.
+
+That's good design.
+
+---
+
+# Creating the SQLAlchemy Models
+
+Create the base class first.
+
+`src/database/models.py`
+
+```python
+from sqlalchemy.orm import DeclarativeBase
+
+
+class Base(DeclarativeBase):
+    """Base class for all ORM models."""
+```
+
+Why?
+
+Every table inherits from `Base`.
+
+Instead of repeating configuration.
+
+---
+
+Later we'll create:
+
+```python
+class StagingPatient(Base):
+```
+
+```python
+class Patient(Base):
+```
+
+```python
+class ETLJobRun(Base):
+```
+
+```python
+class DataQualityReport(Base):
+```
+
+Each one becomes one table.
+
+---
+
+# Creating the Database
+
+Now create `init_db.py`
+
+```python
+from src.database.connection import engine
+from src.database.models import Base
+
+
+def create_database():
+    """Create all database tables."""
+    Base.metadata.create_all(bind=engine)
+```
+
+This is one of SQLAlchemy's nicest features.
+
+Instead of manually writing:
+
+```sql
+CREATE TABLE ...
+```
+
+SQLAlchemy generates the SQL for us.
+
+---
+
+Update `main.py`
+
+```python
+from src.database.init_db import create_database
+
+
+def main():
+    create_database()
+    print("Database schema created successfully.")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Run:
+
+```bash
+python main.py
+```
+
+At this stage, nothing happens because we haven't defined any tables yet.
+
+That's expected.
+
+We only created the foundation.
+
+---
+
+# Interview Corner
+
+Here's a question I've asked candidates:
+
+> Why use a staging table instead of loading directly into the warehouse?
+
+A strong answer:
+
+> "The staging table preserves the raw source data exactly as received. It allows validation, auditing, troubleshooting, and replaying failed ETL jobs without requesting the source systems to resend data. Only validated and transformed records are promoted into the warehouse, ensuring analytical tables remain clean and reliable."
+
+That answer immediately tells an interviewer you understand real-world ETL systems.
+
+---
+
+## One adjustment to our roadmap
+
+Up to now, we've been building from the database outward. If we continue that way, we'll end up writing ORM models before we even know what the incoming data looks like.
+
+In practice, data engineers often start by examining the source data first.
+
+So after the next sprint, I'd like us to create realistic sample datasets from three hospitals (`patients.csv`, `patients.xlsx`, and `patients.json`) with intentionally inconsistent formats. We'll use those files to drive our schema and transformation rules. This mirrors how ETL projects are built in industry and will make every later decision feel much more natural.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-7</b></summary>
+
+I'm glad you brought us to this point because this is where I would intentionally change our approach.
+
+This is something I would do on a real engineering team, and it's an important lesson.
+
+## We've reached our first architecture review.
+
+Up to now we've built:
+
+```
+Repository
+✔
+Project structure
+✔
+Configuration
+✔
+Database connection
+✔
+ORM foundation
+✔
+Schema initialization
+✔
+```
+
+Everything looks good.
+
+But...
+
+I **would not continue creating ORM models yet.**
+
+Why?
+
+Because we don't yet know our source data.
+
+And in ETL,
+
+> The source data drives the warehouse design.
+
+Not the other way around.
+
+---
+
+# This is how real ETL projects usually begin
+
+Suppose the Ministry of Health comes to us.
+
+They don't say
+
+> "Build a patients table."
+
+Instead they say
+
+> "Here are exports from our systems."
+
+Hospital A sends
+
+```
+patients.csv
+```
+
+Hospital B sends
+
+```
+patients.xlsx
+```
+
+Hospital C sends
+
+```
+patients.json
+```
+
+Our very first engineering task is not coding.
+
+It's understanding the data.
+
+Senior data engineers call this
+
+> Source System Analysis
+
+or
+
+> Data Profiling
+
+This is one of the most important ETL skills.
+
+---
+
+# Our roadmap changes slightly
+
+Instead of
+
+```
+Database
+↓
+
+Extract
+↓
+
+Transform
+```
+
+We'll do
+
+```
+Understand source systems
+↓
+
+Profile data
+
+↓
+
+Design warehouse
+
+↓
+
+Extract
+
+↓
+
+Transform
+
+↓
+
+Validate
+
+↓
+
+Load
+```
+
+This is much closer to how professional ETL teams work.
+
+---
+
+# Sprint 7: Data Profiling
+
+This sprint has zero business logic.
+
+Our job is simply to understand our inputs.
+
+We'll create three realistic datasets.
+
+---
+
+## Hospital A (CSV)
+
+```
+patients.csv
+```
+
+| Patient ID | Name        | Gender | DOB        | Phone      | District |
+| ---------- | ----------- | ------ | ---------- | ---------- | -------- |
+| P001       | Alice Smith | F      | 1999-01-15 | 0788123456 | Gasabo   |
+| P002       | John Doe    | M      | 2001-03-11 | 0788456789 | Kicukiro |
+
+---
+
+## Hospital B (Excel)
+
+```
+patients.xlsx
+```
+
+| ID   | Full Name   | Sex    | Birth Date | Telephone     | District Name |
+| ---- | ----------- | ------ | ---------- | ------------- | ------------- |
+| P001 | Alice Smith | Female | 15/01/1999 | +250788123456 | Gasabo        |
+| P003 | David Paul  | Male   | 2000-12-01 | 250788999111  | Nyarugenge    |
+
+Notice the differences.
+
+- ID instead of Patient ID
+- Full Name instead of Name
+- Sex instead of Gender
+- Different date format
+- Different phone format
+
+This is exactly what ETL engineers deal with.
+
+---
+
+## Hospital C (JSON)
+
+```json
+[
+  {
+    "patient_id": "P004",
+    "patient_name": "Jane Doe",
+    "gender": "female",
+    "dob": "1998-05-18",
+    "phone": "0788000000",
+    "district": "Gasabo"
+  }
+]
+```
+
+Different again.
+
+---
+
+# Why intentionally make them inconsistent?
+
+Because if every source looked like this
+
+```
+Patient ID
+Name
+Gender
+DOB
+```
+
+there would be almost no transformation work.
+
+Real-world ETL exists because every source system has different conventions.
+
+---
+
+# Our project structure now becomes
+
+```
+healthcare-data-integration-etl/
+
+data/
+
+    raw/
+
+        hospital_a/
+
+            patients.csv
+
+        hospital_b/
+
+            patients.xlsx
+
+        hospital_c/
+
+            patients.json
+```
+
+Already this feels like a production project.
+
+---
+
+# What will we build next?
+
+Not the Extract layer.
+
+First we'll build a **Profiler**.
+
+Most tutorials skip this.
+
+Real companies don't.
+
+The profiler will answer questions like:
+
+```
+How many rows?
+
+Missing values?
+
+Duplicate IDs?
+
+Unique genders?
+
+Date formats?
+
+Invalid phone numbers?
+
+Null percentages?
+```
+
+Imagine loading one million records.
+
+Would you rather discover bad data:
+
+After loading?
+
+Or before?
+
+Exactly.
+
+Profiling is the first line of defense.
+
+---
+
+# The Profiler Module
+
+We'll create
+
+```
+src/
+
+    profiling/
+
+        profiler.py
+```
+
+Notice something.
+
+We didn't put this under
+
+```
+utils/
+```
+
+because profiling is a feature.
+
+Not a helper.
+
+This distinction matters in larger codebases.
+
+---
+
+# What will the profiler produce?
+
+Instead of printing:
+
+```
+Rows: 100
+```
+
+We'll generate a report like:
+
+```
+==================================================
+Healthcare Dataset Profile
+==================================================
+
+Source:
+Hospital A
+
+Rows:
+2
+
+Columns:
+6
+
+Missing Values:
+0
+
+Duplicate Patient IDs:
+1
+
+Gender Values:
+F
+M
+
+Date Format:
+YYYY-MM-DD
+
+Phone Formats:
+0788...
+```
+
+Later this becomes
+
+```
+profile_report.json
+```
+
+or
+
+```
+profile_report.csv
+```
+
+for auditing.
+
+---
+
+# First Data Engineering Principle
+
+Everything we build from this point follows one rule:
+
+> Never transform data you haven't profiled.
+
+This principle saves companies thousands of debugging hours.
+
+---
+
+# Overview
+
+This sprint consists of:
+
+- Creating realistic datasets
+- Creating the `profiling` package
+- Adding placeholder `profiler.py`
+
+---
+
+## Before we write the profiler
+
+I want to make one improvement to the entire project.
+
+The datasets we've discussed are intentionally tiny so they're easy to read, but they won't teach you much about ETL.
+
+Instead, we'll generate realistic datasets with around:
+
+- 1,000 patients from Hospital A
+- 1,000 patients from Hospital B
+- 1,000 patients from Hospital C
+
+We'll deliberately introduce:
+
+- Missing values
+- Duplicate patient IDs
+- Invalid dates
+- Different gender representations
+- Different phone number formats
+- Inconsistent district names
+- Extra whitespace
+- Mixed letter casing
+
+This gives us about 3,000 records to process, which is large enough to make profiling, cleaning, validation, and loading meaningful while still being easy to run on your laptop.
+
+From that point onward, every transformation and validation rule we write will solve a real problem visible in the data, exactly like an ETL engineer would experience on the job. I think this will make the project much more impressive on your resume and much more valuable for interviews.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-8</b></summary>
+
+I like where we are now because we've reached the point where we'll stop "building folders" and start behaving like data engineers.
+
+This sprint is the first one where you'll write code that actually provides business value.
+
+---
+
+# Sprint 8: Data Profiling
+
+## What is Data Profiling?
+
+Imagine this conversation.
+
+Manager:
+
+> "Here are three datasets. Please build an ETL pipeline."
+
+Junior Engineer:
+
+> "Okay, I'll start cleaning the data."
+
+Senior Engineer:
+
+> "Wait. What does the data look like?"
+
+This is data profiling.
+
+You inspect the data before touching it.
+
+---
+
+## Why is profiling important?
+
+Suppose Hospital A sends:
+
+| Patient ID | Gender |
+| ---------- | ------ |
+| P001       | F      |
+| P002       | M      |
+
+Hospital B sends:
+
+| ID   | Sex    |
+| ---- | ------ |
+| P003 | Female |
+| P004 | Male   |
+
+Hospital C sends:
+
+| patient_id | gender |
+| ---------- | ------ |
+| P005       | female |
+| P006       | FEMALE |
+
+If you immediately transform the data, you might miss cases like `"FEMALE"` or `"female "`.
+
+Profiling tells you exactly what exists so your transformation rules are based on facts rather than assumptions.
+
+---
+
+# Goal of this Sprint
+
+We'll build a reusable profiling module that answers questions like:
+
+- How many rows are in the dataset?
+- How many columns?
+- What are the column names?
+- What data types does Pandas infer?
+- How many missing values exist?
+- How many duplicate rows exist?
+- What are the unique values for categorical columns?
+- What percentage of each column is missing?
+
+This is the type of report a data engineer reviews before writing transformation logic.
+
+---
+
+# Project Structure Update
+
+```text
+src/
+│
+├── config/
+├── database/
+├── extract/
+├── transform/
+├── validate/
+├── load/
+├── profiling/
+│   ├── __init__.py
+│   └── profiler.py
+│
+└── utils/
+```
+
+Create the package:
+
+```bash
+mkdir src/profiling
+touch src/profiling/__init__.py
+touch src/profiling/profiler.py
+```
+
+---
+
+# Designing Before Coding
+
+A beginner might write:
+
+```python
+def profile_csv():
+```
+
+But then what happens when we want to profile Excel?
+
+Or JSON?
+
+We'd end up with:
+
+```python
+profile_csv()
+
+profile_excel()
+
+profile_json()
+```
+
+That's repetitive.
+
+Instead, let's ask:
+
+> What do all three formats have in common?
+
+Answer:
+
+Once they're loaded with Pandas, they're all `DataFrame` objects.
+
+So our profiler shouldn't care whether the data came from CSV, Excel, JSON, or an API.
+
+It should accept a `DataFrame`.
+
+This is called programming to an abstraction.
+
+---
+
+# First Version of the Profiler
+
+`src/profiling/profiler.py`
+
+```python
+from dataclasses import dataclass
+
+import pandas as pd
+
+
+@dataclass(frozen=True)
+class DatasetProfile:
+    rows: int
+    columns: int
+    column_names: list[str]
+    data_types: dict[str, str]
+    missing_values: dict[str, int]
+    duplicate_rows: int
+
+
+class DataProfiler:
+    """Profiles pandas DataFrames."""
+
+    def profile(self, dataframe: pd.DataFrame) -> DatasetProfile:
+        return DatasetProfile(
+            rows=len(dataframe),
+            columns=len(dataframe.columns),
+            column_names=list(dataframe.columns),
+            data_types={
+                column: str(dtype)
+                for column, dtype in dataframe.dtypes.items()
+            },
+            missing_values=dataframe.isnull().sum().to_dict(),
+            duplicate_rows=int(dataframe.duplicated().sum()),
+        )
+```
+
+---
+
+# Why a `DatasetProfile` dataclass?
+
+Imagine returning a dictionary:
+
+```python
+return {
+    "rows": ...
+}
+```
+
+This works.
+
+But a dataclass gives us:
+
+- Type safety
+- Autocompletion
+- Better readability
+- Easier testing
+- Easier extension later
+
+If tomorrow we add:
+
+```python
+memory_usage
+```
+
+or
+
+```python
+null_percentage
+```
+
+we only update the dataclass.
+
+---
+
+# Why a Class Instead of a Function?
+
+Today our profiler is small.
+
+Later we'll add:
+
+- Memory usage
+- Numeric summaries
+- Date detection
+- Invalid phone formats
+- Duplicate patient IDs
+- Outlier detection
+- Data quality scoring
+
+Putting everything inside one function would become messy.
+
+A class gives us room to grow.
+
+---
+
+# Testing the Profiler
+
+Let's temporarily use a tiny DataFrame.
+
+```python
+import pandas as pd
+
+from src.profiling.profiler import DataProfiler
+
+data = pd.DataFrame(
+    {
+        "patient_id": ["P001", "P002", "P002"],
+        "gender": ["F", "M", None],
+    }
+)
+
+profile = DataProfiler().profile(data)
+
+print(profile)
+```
+
+Expected output:
+
+```text
+DatasetProfile(
+    rows=3,
+    columns=2,
+    column_names=['patient_id', 'gender'],
+    data_types={
+        'patient_id': 'object',
+        'gender': 'object'
+    },
+    missing_values={
+        'patient_id': 0,
+        'gender': 1
+    },
+    duplicate_rows=0
+)
+```
+
+Notice something interesting.
+
+The duplicate patient ID isn't counted as a duplicate row because the entire row is different.
+
+This leads to an important lesson.
+
+There are different kinds of duplicates:
+
+- Duplicate rows
+- Duplicate business keys (such as `patient_id`)
+
+We'll handle business-key duplicates later in the validation layer.
+
+---
+
+# Interview Corner
+
+Here's a question I'd expect for an ETL role:
+
+> "Why profile data before writing transformation rules?"
+
+A strong answer is:
+
+> "Profiling gives an objective view of the incoming data. It reveals missing values, inconsistent formats, duplicates, unexpected categories, and inferred data types. Writing transformation rules without profiling often leads to incorrect assumptions and brittle pipelines. Profiling ensures that transformations are based on actual source data rather than expectations."
+
+---
+
+## Before the next sprint
+
+This is where the project starts becoming exciting.
+
+We'll stop creating sample DataFrames and build the first real ETL component: the **Extract layer**.
+
+We'll design it so adding a new data source later, such as XML, Parquet, or a REST API, requires only creating a new extractor rather than changing existing code. That's the kind of extensible design interviewers like to see because it demonstrates you understand the Open/Closed Principle and how production ETL systems evolve over time.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-9</b></summary>
+
+This is where the ETL pipeline truly begins.
+
+Up to now, we've built supporting infrastructure. Now we'll implement the first stage of ETL:
+
+> Extract
+
+This is also a good point to explain one of the biggest misconceptions beginners have.
+
+Many people think Extract simply means:
+
+```python
+pd.read_csv(...)
+```
+
+That's not what a production Extract layer is.
+
+Reading a file is only one small part of extraction.
+
+A real Extract layer is responsible for:
+
+- Locating data
+- Reading data
+- Verifying the source exists
+- Handling failures
+- Returning data in a standard format
+- Logging what happened
+
+Notice what it does not do:
+
+- Clean data
+- Remove duplicates
+- Rename columns
+- Validate records
+
+Those belong to later stages.
+
+Keeping these responsibilities separate is what makes an ETL pipeline maintainable.
+
+---
+
+# Sprint 9: Building the Extract Layer
+
+## First Design Decision
+
+Should we write:
+
+```
+extract_csv.py
+extract_excel.py
+extract_json.py
+```
+
+It would work.
+
+But there's a problem.
+
+What happens six months later when someone asks you to support:
+
+- XML
+- Parquet
+- REST API
+- SFTP
+- Amazon S3
+
+You keep adding more and more unrelated scripts.
+
+Instead, we'll design the Extract layer around a common interface.
+
+Our structure becomes:
+
+```text
+src/
+└── extract/
+    ├── __init__.py
+    ├── base.py
+    ├── csv_extractor.py
+    ├── excel_extractor.py
+    ├── json_extractor.py
+    └── factory.py
+```
+
+This might feel like more work now, but it makes the project much easier to extend.
+
+---
+
+# Step 1: Create the Base Extractor
+
+`src/extract/base.py`
+
+```python
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+import pandas as pd
+
+
+class BaseExtractor(ABC):
+    """Abstract base class for all extractors."""
+
+    @abstractmethod
+    def extract(self, source: Path) -> pd.DataFrame:
+        """Read data from a source and return a DataFrame."""
+        raise NotImplementedError
+```
+
+---
+
+## Why use an abstract base class?
+
+Without one, every extractor might have a different method name.
+
+For example:
+
+```python
+csv.load()
+excel.read()
+json.fetch()
+```
+
+That's inconsistent.
+
+Instead, every extractor must implement:
+
+```python
+extract(...)
+```
+
+Now the rest of the application doesn't care where the data came from.
+
+It only knows:
+
+> "I have an extractor."
+
+This is an example of programming to an interface.
+
+---
+
+# Step 2: CSV Extractor
+
+`src/extract/csv_extractor.py`
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+from src.extract.base import BaseExtractor
+
+
+class CSVExtractor(BaseExtractor):
+    """Extract data from CSV files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        return pd.read_csv(source)
+```
+
+Notice how small it is.
+
+That's a good sign.
+
+Each class should have one responsibility.
+
+---
+
+# Step 3: Excel Extractor
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+from src.extract.base import BaseExtractor
+
+
+class ExcelExtractor(BaseExtractor):
+    """Extract data from Excel files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        return pd.read_excel(source)
+```
+
+---
+
+# Step 4: JSON Extractor
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+from src.extract.base import BaseExtractor
+
+
+class JSONExtractor(BaseExtractor):
+    """Extract data from JSON files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        return pd.read_json(source)
+```
+
+---
+
+# Step 5: Why a Factory?
+
+Suppose tomorrow you want to read:
+
+```text
+patients.csv
+```
+
+Should the rest of the application know it needs a `CSVExtractor`?
+
+Not really.
+
+It should simply say:
+
+> "Here's a file."
+
+The factory decides which extractor to use.
+
+`src/extract/factory.py`
+
+```python
+from pathlib import Path
+
+from src.extract.csv_extractor import CSVExtractor
+from src.extract.excel_extractor import ExcelExtractor
+from src.extract.json_extractor import JSONExtractor
+
+
+class ExtractorFactory:
+    """Creates extractors based on file type."""
+
+    @staticmethod
+    def create(source: Path):
+        suffix = source.suffix.lower()
+
+        if suffix == ".csv":
+            return CSVExtractor()
+
+        if suffix in {".xlsx", ".xls"}:
+            return ExcelExtractor()
+
+        if suffix == ".json":
+            return JSONExtractor()
+
+        raise ValueError(f"Unsupported file type: {suffix}")
+```
+
+---
+
+## Why is this better?
+
+Without a factory:
+
+```python
+if file.endswith(".csv"):
+    ...
+
+elif file.endswith(".xlsx"):
+    ...
+
+elif ...
+```
+
+Everywhere in your application.
+
+With a factory:
+
+```python
+extractor = ExtractorFactory.create(path)
+
+dataframe = extractor.extract(path)
+```
+
+One place decides how files are handled.
+
+This is easier to maintain.
+
+---
+
+# Testing
+
+Create a temporary script in `main.py`:
+
+```python
+from pathlib import Path
+
+from src.extract.factory import ExtractorFactory
+
+
+source = Path("data/raw/hospital_a/patients.csv")
+
+extractor = ExtractorFactory.create(source)
+
+df = extractor.extract(source)
+
+print(df.head())
+```
+
+When you switch to Excel, the only thing that changes is the file path.
+
+The application code stays the same.
+
+That's good abstraction.
+
+---
+
+# What We Haven't Done Yet
+
+Notice our extractors don't:
+
+- Check if the file exists.
+- Log extraction.
+- Catch exceptions.
+- Measure execution time.
+
+That's intentional.
+
+We're building incrementally.
+
+We'll add those concerns in later sprints once the basic functionality works.
+
+---
+
+# Interview Corner
+
+Here's a question you might get:
+
+> "Why did you create separate extractors instead of putting everything into one function?"
+
+A strong answer:
+
+> "Each extractor has a single responsibility for reading one file format. Using a shared interface and a factory makes the Extract layer extensible. Supporting a new source, such as Parquet or a REST API, only requires implementing another extractor without modifying the rest of the pipeline. This follows the Open/Closed Principle and keeps the code easier to test and maintain."
+
+---
+
+## One improvement I'd make before continuing
+
+Up to now we've been writing the project from the inside out. Before we move to the Transform layer, I'd like to introduce **end-to-end pipeline orchestration**.
+
+We'll create an `ETLPipeline` class that coordinates:
+
+```text
+Extract
+   ↓
+Profile
+   ↓
+Transform
+   ↓
+Validate
+   ↓
+Load
+```
+
+Initially, only the Extract and Profile stages will do real work. The others will be placeholders. This gives us a complete pipeline from the beginning, and each new sprint will replace a placeholder with a working implementation. That's much closer to how production teams evolve complex systems and will make it easier for you to understand how all the pieces fit together rather than treating each stage as an isolated exercise.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-10</b></summary>
+
+I think this is the perfect moment to pause and make one architectural improvement.
+
+Up to now, we've been building individual pieces:
+
+- Configuration
+- Database
+- Profiling
+- Extractors
+
+Those are all important.
+
+But if I joined a company and saw this repository, my next question would be:
+
+> "Who coordinates all these components?"
+
+Right now, nothing does.
+
+In production ETL systems, there is always an orchestrator.
+
+Examples:
+
+- Apache Airflow
+- Prefect
+- Dagster
+- Luigi
+
+These tools schedule pipelines, but they don't contain your business logic.
+
+Your application still needs its own pipeline coordinator.
+
+That's what we'll build now.
+
+---
+
+# Sprint 10: Building the ETL Pipeline Orchestrator
+
+## What is an Orchestrator?
+
+Imagine a hospital sends a file.
+
+Should `main.py` do this?
+
+```python
+extract()
+
+profile()
+
+transform()
+
+validate()
+
+load()
+```
+
+It works...
+
+But after a few months:
+
+```python
+extract()
+
+profile()
+
+transform()
+
+validate()
+
+load()
+
+send_email()
+
+archive_files()
+
+cleanup()
+
+generate_reports()
+
+...
+```
+
+Now `main.py` becomes hundreds of lines long.
+
+Instead, we create a dedicated object responsible for running the ETL process.
+
+---
+
+# New Project Structure
+
+```text
+src/
+
+    pipeline/
+
+        __init__.py
+
+        etl_pipeline.py
+```
+
+Notice something.
+
+We didn't create:
+
+```text
+pipeline.py
+```
+
+We created a package.
+
+Why?
+
+Because later this package will contain:
+
+```text
+pipeline/
+
+    etl_pipeline.py
+
+    scheduler.py
+
+    metrics.py
+
+    context.py
+```
+
+Thinking ahead saves refactoring later.
+
+---
+
+# What is a Pipeline?
+
+A pipeline is simply an ordered sequence of steps.
+
+Ours looks like this:
+
+```text
+Extract
+    ↓
+Profile
+    ↓
+Transform
+    ↓
+Validate
+    ↓
+Load
+```
+
+Each stage has exactly one responsibility.
+
+---
+
+# Designing Before Coding
+
+Before writing code, let's define the public API.
+
+I want someone to use our project like this:
+
+```python
+pipeline = ETLPipeline()
+
+pipeline.run(source)
+```
+
+That's it.
+
+Notice they don't care:
+
+- Which extractor is used
+- Which database is used
+- How profiling works
+- How loading works
+
+Good APIs hide complexity.
+
+---
+
+# First Version
+
+`src/pipeline/etl_pipeline.py`
+
+```python
+from pathlib import Path
+
+from src.extract.factory import ExtractorFactory
+from src.profiling.profiler import DataProfiler
+
+
+class ETLPipeline:
+    """Coordinates the ETL workflow."""
+
+    def __init__(self):
+        self.profiler = DataProfiler()
+
+    def run(self, source: Path):
+        extractor = ExtractorFactory.create(source)
+
+        dataframe = extractor.extract(source)
+
+        profile = self.profiler.profile(dataframe)
+
+        print(profile)
+
+        return dataframe
+```
+
+Very small.
+
+Very clean.
+
+---
+
+# Why isn't Transform here yet?
+
+Because we haven't built it.
+
+Good software grows incrementally.
+
+Instead of pretending Transform exists, we'll integrate it when it's ready.
+
+Professional teams do this all the time.
+
+---
+
+# Updating `main.py`
+
+Notice how simple it becomes.
+
+```python
+from pathlib import Path
+
+from src.pipeline.etl_pipeline import ETLPipeline
+
+
+def main():
+    pipeline = ETLPipeline()
+
+    pipeline.run(
+        Path("data/raw/hospital_a/patients.csv")
+    )
+
+
+if __name__ == "__main__":
+    main()
+```
+
+That's beautiful.
+
+`main.py` now has one responsibility:
+
+Start the application.
+
+Nothing more.
+
+---
+
+# What Happens Internally?
+
+When you execute:
+
+```python
+pipeline.run(...)
+```
+
+This happens.
+
+```text
+main.py
+
+      │
+
+      ▼
+
+ETLPipeline
+
+      │
+
+      ▼
+
+ExtractorFactory
+
+      │
+
+      ▼
+
+CSVExtractor
+
+      │
+
+      ▼
+
+Pandas DataFrame
+
+      │
+
+      ▼
+
+DataProfiler
+
+      │
+
+      ▼
+
+DatasetProfile
+```
+
+Every component has one responsibility.
+
+---
+
+# Why is this architecture good?
+
+Imagine tomorrow we add:
+
+```
+APIExtractor
+```
+
+Do we modify the pipeline?
+
+No.
+
+The pipeline doesn't care.
+
+The factory handles it.
+
+Suppose we later replace:
+
+```
+DataProfiler
+```
+
+with a more advanced one.
+
+Do we rewrite `main.py`?
+
+No.
+
+The pipeline coordinates everything.
+
+This is called loose coupling.
+
+Interviewers love hearing those words because loosely coupled systems are easier to maintain and test.
+
+---
+
+# Interview Discussion
+
+Here's a question I might ask:
+
+> "Why create an `ETLPipeline` class instead of putting all the logic in `main.py`?"
+
+A strong answer:
+
+> "The `ETLPipeline` class centralizes workflow orchestration while keeping business logic separate from the application's entry point. `main.py` is only responsible for starting the program, while the pipeline coordinates each ETL stage. This improves maintainability, testability, and makes it easier to extend the workflow without turning the entry point into a large procedural script."
+
+---
+
+# 🚨 Before We Go Further
+
+This is where I want to make the biggest improvement to the project.
+
+Up to now we've been building pieces like many tutorials do.
+
+From the next sprint onward, I'd like us to switch to a **professional, feature-driven workflow**.
+
+Instead of saying:
+
+> "Today we'll build the Transform layer."
+
+We'll work from a real business requirement.
+
+For example:
+
+> "Hospital A uses `F` and `M`, Hospital B uses `Female` and `Male`, and Hospital C uses lowercase values. The analytics team requires a standardized `gender` field."
+
+From that single requirement, we'll:
+
+1. Analyze the problem.
+2. Write transformation rules.
+3. Implement the code.
+4. Add unit tests.
+5. Run the pipeline.
+6. Verify the warehouse.
+7. Commit the change.
+
+That's exactly how data engineering teams work. They don't build abstract "transform modules." They implement business requirements one at a time. It will also make the project much easier to understand, and every commit will tell the story of how the pipeline evolved to solve real integration problems. I believe that's the approach that will teach you the most and give you the strongest interview stories.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-11</b></summary>
+
+Excellent. This is exactly where I wanted us to change gears.
+
+From this point onward, **we stop building architecture and start delivering business features**.
+
+This is how professional data engineering teams work.
+
+A product owner doesn't say:
+
+> "Implement the Transform layer."
+
+They say:
+
+> "Hospital systems don't use the same column names. Make the data consistent."
+
+That's our first real requirement.
+
+---
+
+# Sprint 11: Business Requirement #1
+
+## User Story
+
+> As a Data Analyst, I want patient records from every hospital to have the same column names so I can query the warehouse without worrying about where the data came from.
+
+Simple.
+
+Realistic.
+
+Measurable.
+
+---
+
+# Understanding the Problem
+
+Let's look at our three hospitals.
+
+### Hospital A
+
+| Patient ID | Name | Gender | DOB | Phone | District |
+| ---------- | ---- | ------ | --- | ----- | -------- |
+
+### Hospital B
+
+| ID  | Full Name | Sex | Birth Date | Telephone | District Name |
+| --- | --------- | --- | ---------- | --------- | ------------- |
+
+### Hospital C
+
+| patient_id | patient_name | gender | dob | phone | district |
+| ---------- | ------------ | ------ | --- | ----- | -------- |
+
+Imagine writing SQL like:
+
+```sql
+SELECT patient_id FROM patients;
+```
+
+Which patient_id?
+
+Hospital A doesn't have one.
+
+Hospital B doesn't have one.
+
+Hospital C does.
+
+That's impossible to work with.
+
+---
+
+# Data Standardization
+
+One of the first responsibilities of ETL is creating a **canonical data model**.
+
+We'll define one standard for every incoming source.
+
+| Standard Column | Hospital A | Hospital B    | Hospital C   |
+| --------------- | ---------- | ------------- | ------------ |
+| patient_id      | Patient ID | ID            | patient_id   |
+| full_name       | Name       | Full Name     | patient_name |
+| gender          | Gender     | Sex           | gender       |
+| date_of_birth   | DOB        | Birth Date    | dob          |
+| phone_number    | Phone      | Telephone     | phone        |
+| district        | District   | District Name | district     |
+
+This table becomes our source of truth.
+
+---
+
+# Where Should This Live?
+
+Some beginners hardcode mappings inside functions.
+
+```python
+if hospital == "A":
+    ...
+```
+
+That doesn't scale.
+
+Instead, we'll create a dedicated mapping configuration.
+
+New folder:
+
+```text
+src/
+    transform/
+        mappings.py
+        standardizer.py
+```
+
+Notice the difference.
+
+- `mappings.py` stores business rules.
+- `standardizer.py` applies them.
+
+Business rules and logic stay separate.
+
+---
+
+# Step 1: Create `mappings.py`
+
+```python
+COLUMN_MAPPINGS = {
+    "hospital_a": {
+        "Patient ID": "patient_id",
+        "Name": "full_name",
+        "Gender": "gender",
+        "DOB": "date_of_birth",
+        "Phone": "phone_number",
+        "District": "district",
+    },
+    "hospital_b": {
+        "ID": "patient_id",
+        "Full Name": "full_name",
+        "Sex": "gender",
+        "Birth Date": "date_of_birth",
+        "Telephone": "phone_number",
+        "District Name": "district",
+    },
+    "hospital_c": {
+        "patient_id": "patient_id",
+        "patient_name": "full_name",
+        "gender": "gender",
+        "dob": "date_of_birth",
+        "phone": "phone_number",
+        "district": "district",
+    },
+}
+```
+
+Notice something important.
+
+There isn't a single `if` statement.
+
+Adding Hospital D later only means adding another dictionary.
+
+No existing code changes.
+
+That's the Open/Closed Principle in practice.
+
+---
+
+# Step 2: Build the Standardizer
+
+`standardizer.py`
+
+```python
+import pandas as pd
+
+from src.transform.mappings import COLUMN_MAPPINGS
+
+
+class DataStandardizer:
+    """Standardizes source datasets into a common schema."""
+
+    def standardize(
+        self,
+        dataframe: pd.DataFrame,
+        source_system: str,
+    ) -> pd.DataFrame:
+
+        mapping = COLUMN_MAPPINGS[source_system]
+
+        dataframe = dataframe.rename(columns=mapping)
+
+        return dataframe
+```
+
+That's all.
+
+Notice how small the code is.
+
+The complexity lives in the mapping, not the algorithm.
+
+That's a sign of good design.
+
+---
+
+# Updating the Pipeline
+
+Our ETL pipeline grows.
+
+```text
+Extract
+
+↓
+
+Profile
+
+↓
+
+Standardize Columns
+
+↓
+
+Return DataFrame
+```
+
+Update `ETLPipeline`:
+
+```python
+self.standardizer = DataStandardizer()
+```
+
+Then:
+
+```python
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system="hospital_a",
+)
+```
+
+Now every downstream component receives identical column names.
+
+---
+
+# Why Standardize Early?
+
+Suppose Validation comes first.
+
+Validation would need rules like:
+
+```python
+if hospital == "A":
+    check("Patient ID")
+
+elif hospital == "B":
+    check("ID")
+```
+
+Messy.
+
+Instead, Validation always sees:
+
+```text
+patient_id
+```
+
+Transform once.
+
+Reuse everywhere.
+
+---
+
+# Testing
+
+Run:
+
+```python
+print(dataframe.columns.tolist())
+```
+
+Expected output:
+
+```text
+[
+    "patient_id",
+    "full_name",
+    "gender",
+    "date_of_birth",
+    "phone_number",
+    "district"
+]
+```
+
+No matter which hospital the data came from.
+
+That's exactly what we want.
+
+---
+
+# Git Commit
+
+```bash
+git add .
+
+git commit -m "feat(transform): standardize source column names"
+```
+
+Notice the commit scope:
+
+```text
+feat(transform):
+```
+
+As projects grow, scoped commits become much easier to scan in Git history.
+
+---
+
+# Interview Question
+
+A recruiter asks:
+
+> "Why did you standardize column names before validation?"
+
+A strong answer:
+
+> "Validation should operate on a consistent schema. By standardizing column names immediately after extraction, every downstream component works with the same data model. This removes source-specific logic from validation, loading, and reporting, making the pipeline easier to maintain and extend."
+
+---
+
+## A suggestion before Sprint 12
+
+We're about to enter the heart of ETL: data cleaning.
+
+Rather than building one giant `transform.py`, we'll implement one business rule per commit.
+
+For example:
+
+- Standardize gender values.
+- Normalize phone numbers.
+- Parse dates.
+- Trim whitespace.
+- Normalize text casing.
+- Remove duplicate records.
+
+Each rule will have:
+
+1. A clear business requirement.
+2. A focused implementation.
+3. A unit test.
+4. A dedicated commit.
+
+By the end, your Git history will read like the evolution of a real production ETL system, and you'll have excellent stories to discuss during interviews.
+
+---
+
+<details>
+    <summary><b>Updatings ETLPipeline</b></summary>
+
+Perfect. You're asking exactly the right question.
+
+This is the moment where many tutorials lose people because they say "update the pipeline" without showing the actual file and the exact lines to change.
+
+Let's do it step by step.
+
+### Your current file
+
+Open:
+
+`src/pipeline/etl_pipeline.py`
+
+Right now it probably looks similar to this:
+
+Python
+
+Run
+
+```
+from pathlib import Path
+
+from src.extract.factory import ExtractorFactory
+from src.profiling.profiler import DataProfiler
+
+
+class ETLPipeline:
+    \"\"\"Coordinates the ETL workflow.\"\"\"
+
+    def __init__(self):
+        self.profiler = DataProfiler()
+
+    def run(self, source: Path):
+        extractor = ExtractorFactory.create(source)
+
+        dataframe = extractor.extract(source)
+
+        profile = self.profiler.profile(dataframe)
+
+        print(profile)
+
+        return dataframe
+```
+
+### Step 1: Import the standardizer
+
+Add this line at the top:
+
+Python
+
+Run
+
+```
+from src.transform.standardizer import DataStandardizer
+```
+
+So the imports become:
+
+Python
+
+Run
+
+```
+from pathlib import Path
+
+from src.extract.factory import ExtractorFactory
+from src.profiling.profiler import DataProfiler
+from src.transform.standardizer import DataStandardizer
+```
+
+### Step 2: Initialize the standardizer
+
+Inside `__init__`, add:
+
+Python
+
+Run
+
+```
+self.standardizer = DataStandardizer()
+```
+
+Your `__init__` becomes:
+
+Python
+
+Run
+
+```
+def __init__(self):
+    self.profiler = DataProfiler()
+    self.standardizer = DataStandardizer()
+```
+
+This means:
+
+- `self.profiler` → profiles datasets
+
+- `self.standardizer` → standardizes column names
+
+Think of `self` as "this pipeline object owns these components."
+
+### Step 3: Apply the standardization
+
+Find this section:
+
+Python
+
+Run
+
+```
+dataframe = extractor.extract(source)
+
+profile = self.profiler.profile(dataframe)
+
+print(profile)
+
+return dataframe
+```
+
+Replace it with this:
+
+Python
+
+Run
+
+```
+dataframe = extractor.extract(source)
+
+profile = self.profiler.profile(dataframe)
+print(profile)
+
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system=\"hospital_a\",
+)
+
+print(\"Standardized columns:\")
+print(dataframe.columns.tolist())
+
+return dataframe
+```
+
+### What changed?
+
+Before:
+
+```
+Extract
+↓
+Profile
+↓
+Return
+```
+
+After:
+
+```
+Extract
+↓
+Profile
+↓
+Standardize
+↓
+Return
+```
+
+The new line:
+
+Python
+
+Run
+
+```
+dataframe = self.standardizer.standardize(...)
+```
+
+takes the extracted DataFrame and renames its columns according to the mapping for `hospital_a`.
+
+### Step 4: Complete file
+
+Your entire `etl_pipeline.py` should now be:
+
+Python
+
+Run
+
+```
+from pathlib import Path
+
+from src.extract.factory import ExtractorFactory
+from src.profiling.profiler import DataProfiler
+from src.transform.standardizer import DataStandardizer
+
+
+class ETLPipeline:
+    \"\"\"Coordinates the ETL workflow.\"\"\"
+
+    def __init__(self):
+        self.profiler = DataProfiler()
+        self.standardizer = DataStandardizer()
+
+    def run(self, source: Path):
+        extractor = ExtractorFactory.create(source)
+
+        dataframe = extractor.extract(source)
+
+        profile = self.profiler.profile(dataframe)
+        print(profile)
+
+        dataframe = self.standardizer.standardize(
+            dataframe,
+            source_system=\"hospital_a\",
+        )
+
+        print(\"Standardized columns:\")
+        print(dataframe.columns.tolist())
+
+        return dataframe
+```
+
+### Step 5: Make sure your CSV exists
+
+You need this file:
+
+`data/raw/hospital_a/patients.csv`
+
+Example content:
+
+csv
+
+```
+Patient ID,Name,Gender,DOB,Phone,District
+P001,Alice Smith,F,1999-01-15,0788123456,Gasabo
+P002,John Doe,M,2001-03-11,0788456789,Kicukiro
+```
+
+### Step 6: Update `main.py`
+
+Make sure `main.py` contains:
+
+Python
+
+Run
+
+```
+from pathlib import Path
+
+from src.pipeline.etl_pipeline import ETLPipeline
+
+
+def main():
+    pipeline = ETLPipeline()
+
+    dataframe = pipeline.run(
+        Path(\"data/raw/hospital_a/patients.csv\")
+    )
+
+    print(\"\nPreview:\")
+    print(dataframe.head())
+
+
+if __name__ == \"__main__\":
+    main()
+```
+
+### Step 7: Run the project
+
+In your terminal:
+
+Bash
+
+```
+python main.py
+```
+
+### Expected output
+
+You should see something similar to:
+
+Terminal
+
+`DatasetProfile(rows=2, columns=6, column_names=['Patient ID', 'Name', 'Gender', 'DOB', 'Phone', 'District'], data_types={'Patient ID': 'object', 'Name': 'object', 'Gender': 'object', 'DOB': 'object', 'Phone': 'int64', 'District': 'object'}, missing_values={'Patient ID': 0, 'Name': 0, 'Gender': 0, 'DOB': 0, 'Phone': 0, 'District': 0}, duplicate_rows=0) Standardized columns: ['patient_id', 'full_name', 'gender', 'date_of_birth', 'phone_number', 'district'] Preview: patient_id full_name gender date_of_birth phone_number district 0 P001 Alice Smith F 1999-01-15 788123456 Gasabo 1 P002 John Doe M 2001-03-11 788456789 Kicukiro`
+
+### What did we prove?
+
+This is the key ETL concept.
+
+### Before extraction
+
+Columns:
+
+```
+Patient ID
+Name
+Gender
+DOB
+Phone
+District
+```
+
+### After standardization
+
+Columns:
+
+```
+patient_id
+full_name
+gender
+date_of_birth
+phone_number
+district
+```
+
+The pipeline has transformed a source-specific schema into a canonical schema.
+
+This is exactly what enterprise ETL systems do.
+
+### One subtle thing you probably noticed
+
+`Phone` became `int64`.
+
+That is actually a problem.
+
+Pandas removed the leading zero from:
+
+```
+0788123456
+```
+
+and turned it into:
+
+```
+788123456
+```
+
+This is not a bug in our code.
+
+This is a real-world ETL problem.
+
+Phone numbers are identifiers, not quantities.
+
+In the next sprint, we'll fix this properly by controlling data types during extraction, preserving leading zeros, and introducing our first production-grade data quality rule. This is exactly the kind of issue interviewers love because it shows whether you understand the difference between data representation and business meaning.
+
+---
+
+<details>
+    <summary><b>For different Format</b></summary>
+
+Excellent catch! This is exactly the kind of debugging process a data engineer goes through. Let's investigate it like professionals instead of guessing.
+
+## Step 1: What does this tell us?
+
+For the CSV, it works:
+
+```text
+Patient ID  → patient_id
+Name        → full_name
+Gender      → gender
+```
+
+For the Excel file, nothing changes:
+
+```text
+ID
+Full Name
+Sex
+Birth Date
+...
+```
+
+That means one of two things is happening:
+
+1. The wrong mapping is being selected.
+2. The mapping lookup is failing.
+
+Since there is no error, the most likely cause is that the wrong `source_system` is being passed to the standardizer.
+
+---
+
+## Step 2: Check your `main.py`
+
+If your `main.py` looks like this:
+
+```python
+pipeline.run(Path("data/raw/hospital_b/patients.xlsx"))
+```
+
+but your `ETLPipeline` still contains:
+
+```python
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system="hospital_a",
+)
+```
+
+then that's a bug.
+
+Why?
+
+Because you're telling the pipeline:
+
+> "This Excel file came from Hospital A."
+
+So it tries to use this mapping:
+
+```python
+{
+    "Patient ID": "patient_id",
+    "Name": "full_name",
+    ...
+}
+```
+
+But your Excel columns are:
+
+```text
+ID
+Full Name
+Sex
+Birth Date
+```
+
+None of those keys exist in the Hospital A mapping.
+
+`DataFrame.rename()` silently ignores keys that don't exist.
+
+That's why nothing changes.
+
+---
+
+## Step 3: Verify your mapping
+
+Show me your `mappings.py`.
+
+It should contain something like:
+
+```python
+COLUMN_MAPPINGS = {
+    "hospital_a": {
+        "Patient ID": "patient_id",
+        "Name": "full_name",
+        "Gender": "gender",
+        "DOB": "date_of_birth",
+        "Phone": "phone_number",
+        "District": "district",
+    },
+    "hospital_b": {
+        "ID": "patient_id",
+        "Full Name": "full_name",
+        "Sex": "gender",
+        "Birth Date": "date_of_birth",
+        "Telephone": "phone_number",
+        "District Name": "district",
+    },
+}
+```
+
+Notice the keys are exactly the Excel column names.
+
+---
+
+## Step 4: This reveals another design problem
+
+This is actually a flaw in our current implementation.
+
+Right now we have:
+
+```python
+pipeline.run(source)
+```
+
+Inside the pipeline we wrote:
+
+```python
+source_system="hospital_a"
+```
+
+Hardcoding the source system is not good design.
+
+Every time you change the input file, you'd also have to change the code.
+
+A production ETL pipeline should infer the source automatically.
+
+---
+
+## A better design
+
+Instead of:
+
+```python
+pipeline.run(Path(...))
+```
+
+we'll pass both values:
+
+```python
+pipeline.run(
+    source=Path("data/raw/hospital_b/patients.xlsx"),
+    source_system="hospital_b",
+)
+```
+
+Then in `ETLPipeline`:
+
+```python
+def run(self, source: Path, source_system: str):
+    extractor = ExtractorFactory.create(source)
+
+    dataframe = extractor.extract(source)
+
+    profile = self.profiler.profile(dataframe)
+
+    dataframe = self.standardizer.standardize(
+        dataframe,
+        source_system=source_system,
+    )
+```
+
+Now when testing Hospital B:
+
+```python
+pipeline.run(
+    Path("data/raw/hospital_b/patients.xlsx"),
+    "hospital_b",
+)
+```
+
+the output becomes:
+
+```text
+patient_id
+full_name
+gender
+date_of_birth
+phone_number
+district
+```
+
+---
+
+## Even better (the approach I'd use)
+
+Since your directory structure is:
+
+```text
+data/
+    raw/
+        hospital_a/
+        hospital_b/
+        hospital_c/
+```
+
+we don't even need to pass `source_system`.
+
+We already know it.
+
+From:
+
+```text
+data/raw/hospital_b/patients.xlsx
+```
+
+we can extract:
+
+```python
+source.parent.name
+```
+
+which returns:
+
+```text
+hospital_b
+```
+
+Then the pipeline becomes:
+
+```python
+source_system = source.parent.name
+
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system=source_system,
+)
+```
+
+Now your code becomes:
+
+```python
+pipeline.run(Path("data/raw/hospital_b/patients.xlsx"))
+```
+
+and the correct mapping is selected automatically.
+
+## This is the approach I recommend
+
+It's more scalable, removes duplicate information, and follows the principle of deriving metadata from the source whenever possible. If you add a new folder named `hospital_d`, the pipeline automatically picks up `"hospital_d"` as the source system without changing any code. That's exactly the kind of design decision that demonstrates good engineering in an interview.
+
+</details>
+
+</details>
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-12</b></summary>
+
+Excellent. This is where the project starts becoming interesting.
+
+We've now solved our first real business problem:
+
+> Different hospitals use different column names.
+
+Now we move to another problem that every data engineer faces.
+
+---
+
+# Sprint 12: Business Requirement #2
+
+## User Story
+
+> As a data analyst, I want gender values to be standardized so reports produce consistent results regardless of how hospitals record gender.
+
+---
+
+## The Problem
+
+Our hospitals currently send:
+
+### Hospital A
+
+| gender |
+| ------ |
+| F      |
+| M      |
+
+---
+
+### Hospital B
+
+| gender |
+| ------ |
+| Female |
+| Male   |
+
+---
+
+### Hospital C
+
+| gender |
+| ------ |
+| female |
+| male   |
+| FEMALE |
+| Male   |
+| f      |
+
+Imagine an analyst runs:
+
+```sql
+SELECT gender, COUNT(*)
+FROM patients
+GROUP BY gender;
+```
+
+Without cleaning, the result becomes:
+
+| gender | count |
+| ------ | ----: |
+| F      |   150 |
+| Female |   300 |
+| female |   210 |
+| FEMALE |    12 |
+| Male   |   275 |
+| M      |   180 |
+
+That report is useless.
+
+The business wants exactly:
+
+| gender | count |
+| ------ | ----: |
+| Female |   672 |
+| Male   |   455 |
+
+---
+
+# Important ETL Principle
+
+We are **not changing the meaning** of the data.
+
+We're standardizing its representation.
+
+That's an important distinction.
+
+---
+
+# Where Should This Logic Live?
+
+Many beginners would do:
+
+```python
+df["gender"] = ...
+```
+
+inside `ETLPipeline`.
+
+Don't.
+
+Business rules belong in the Transform layer.
+
+Let's improve our structure.
+
+```text
+src/
+└── transform/
+    ├── mappings.py
+    ├── standardizer.py
+    ├── cleaners.py
+    └── __init__.py
+```
+
+Notice we didn't add another function to `standardizer.py`.
+
+Why?
+
+Because:
+
+- `standardizer.py` → column names
+- `cleaners.py` → data values
+
+Different responsibilities.
+
+---
+
+# Step 1: Create `cleaners.py`
+
+We'll create a class instead of free functions because later it will grow to handle:
+
+- Gender
+- Phone numbers
+- Districts
+- Dates
+- Names
+
+```python
+import pandas as pd
+
+
+class DataCleaner:
+    """Applies business cleaning rules."""
+
+    GENDER_MAPPING = {
+        "F": "Female",
+        "Female": "Female",
+        "female": "Female",
+        "FEMALE": "Female",
+        "f": "Female",
+
+        "M": "Male",
+        "Male": "Male",
+        "male": "Male",
+        "MALE": "Male",
+        "m": "Male",
+    }
+
+    def clean_gender(self, dataframe: pd.DataFrame) -> pd.DataFrame:
+        dataframe = dataframe.copy()
+
+        dataframe["gender"] = (
+            dataframe["gender"]
+            .astype(str)
+            .str.strip()
+            .map(self.GENDER_MAPPING)
+        )
+
+        return dataframe
+```
+
+---
+
+# Why `copy()`?
+
+This is a great interview question.
+
+Without it:
+
+```python
+dataframe["gender"] = ...
+```
+
+we modify the original DataFrame.
+
+Sometimes that's fine.
+
+Sometimes another component still needs the original.
+
+Making a copy avoids unexpected side effects.
+
+---
+
+# Why `str.strip()`?
+
+Suppose one hospital sends:
+
+```text
+Female
+```
+
+Another sends:
+
+```text
+Female
+```
+
+(with a trailing space)
+
+Without `strip()`, those are different values.
+
+Always trim whitespace before comparing text.
+
+---
+
+# Why `map()`?
+
+We could write:
+
+```python
+if value == ...
+```
+
+for every row.
+
+That would be slow and verbose.
+
+`Series.map()` is vectorized and much faster.
+
+Pandas performs the transformation efficiently across the whole column.
+
+---
+
+# Step 2: Update the Pipeline
+
+Add the cleaner.
+
+```python
+from src.transform.cleaners import DataCleaner
+```
+
+In `__init__`:
+
+```python
+self.cleaner = DataCleaner()
+```
+
+After standardization:
+
+```python
+dataframe = self.cleaner.clean_gender(dataframe)
+```
+
+Now the flow is:
+
+```text
+Extract
+      ↓
+Profile
+      ↓
+Standardize Columns
+      ↓
+Clean Gender Values
+      ↓
+Return DataFrame
+```
+
+Notice how every stage performs exactly one task.
+
+---
+
+# Step 3: Test
+
+Before cleaning:
+
+```text
+F
+M
+Female
+female
+MALE
+```
+
+After cleaning:
+
+```text
+Female
+Male
+Female
+Female
+Male
+```
+
+You can verify with:
+
+```python
+print(dataframe["gender"].unique())
+```
+
+Expected:
+
+```text
+['Female', 'Male']
+```
+
+Only two values remain.
+
+That's exactly what we want.
+
+---
+
+# What Did We Learn?
+
+This sprint introduced several core ETL concepts:
+
+- Business rules belong in the Transform layer.
+- Keep each transformation focused on one responsibility.
+- Use vectorized Pandas operations instead of row-by-row loops.
+- Standardize values before validation and loading.
+- Small, focused transformations are easier to test and maintain.
+
+---
+
+# Interview Question
+
+An interviewer might ask:
+
+> "Why did you use a mapping dictionary instead of multiple `if` statements?"
+
+A good answer is:
+
+> "A mapping dictionary separates business rules from transformation logic. It makes the code easier to extend because adding a new representation, such as `FEMALE ` with extra whitespace or another accepted value, only requires updating the mapping rather than changing the algorithm. Using `Series.map()` is also vectorized, making it more efficient than iterating over rows."
+
+---
+
+## Looking Ahead
+
+The next sprint will tackle another real-world problem that every ETL engineer encounters: **date normalization**.
+
+Right now our datasets contain formats like:
+
+- `1999-01-15`
+- `15/01/1999`
+- `01-15-1999`
+
+Before data reaches the warehouse, all of these need to become a single ISO 8601 format (`YYYY-MM-DD`). Along the way, you'll learn about `pd.to_datetime()`, handling invalid dates, the difference between parsing errors and validation failures, and why date handling is one of the most common sources of ETL bugs. This is another topic that frequently appears in Python ETL interviews.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-13</b></summary>
+
+Perfect. This is one of the most important ETL transformations you'll ever learn.
+
+I've worked with systems where **more than half of the ETL bugs were related to dates**.
+
+So we're going to treat this like a real business requirement.
+
+---
+
+# Sprint 13: Business Requirement #3
+
+## User Story
+
+> As a data analyst, I want all dates of birth stored in one standard format so reports, filtering, and age calculations are accurate.
+
+---
+
+# The Problem
+
+Our hospitals send:
+
+Hospital A
+
+```text
+1999-01-15
+```
+
+Hospital B
+
+```text
+15/01/1999
+```
+
+Hospital C
+
+```text
+January 15, 1999
+```
+
+Some records might even contain:
+
+```text
+1999/15/01
+```
+
+or
+
+```text
+unknown
+```
+
+or
+
+```text
+15-15-1999
+```
+
+Imagine running:
+
+```sql
+WHERE date_of_birth > '2000-01-01'
+```
+
+If some dates are strings and others use different formats, your query becomes unreliable.
+
+Our warehouse needs exactly one representation.
+
+---
+
+# First Engineering Decision
+
+Should we store dates as strings?
+
+No.
+
+This is one of the biggest beginner mistakes.
+
+Instead of:
+
+```text
+1999-01-15
+```
+
+as text,
+
+we want a real date type.
+
+Why?
+
+Because databases understand dates.
+
+Then SQL supports things like:
+
+```sql
+AGE(CURRENT_DATE, date_of_birth)
+```
+
+or
+
+```sql
+EXTRACT(YEAR FROM date_of_birth)
+```
+
+without extra conversion.
+
+---
+
+# Designing the Cleaner
+
+Our `DataCleaner` already exists.
+
+We'll extend it instead of creating another class.
+
+Why?
+
+Because we're still cleaning values.
+
+Column names belong in the Standardizer.
+
+Column values belong in the Cleaner.
+
+---
+
+# Step 1: Add `clean_date_of_birth()`
+
+Inside `cleaners.py`:
+
+```python
+def clean_date_of_birth(
+    self,
+    dataframe: pd.DataFrame,
+) -> pd.DataFrame:
+    dataframe = dataframe.copy()
+
+    dataframe["date_of_birth"] = pd.to_datetime(
+        dataframe["date_of_birth"],
+        errors="coerce",
+        dayfirst=True,
+    )
+
+    return dataframe
+```
+
+Very small.
+
+Very powerful.
+
+---
+
+# Let's understand every argument.
+
+## `pd.to_datetime()`
+
+This is Pandas' built-in parser.
+
+It understands many common formats automatically.
+
+---
+
+## `errors="coerce"`
+
+This is extremely important.
+
+Suppose the value is:
+
+```text
+banana
+```
+
+Without:
+
+```python
+errors="coerce"
+```
+
+your ETL job crashes.
+
+With it:
+
+```text
+NaT
+```
+
+is produced.
+
+`NaT`
+
+means
+
+> Not a Time
+
+It's the datetime equivalent of `NaN`.
+
+Now the pipeline continues running.
+
+Later, the Validation layer will decide whether missing dates are acceptable.
+
+Notice the separation of responsibilities:
+
+- Transform → Parse the value.
+- Validate → Decide if it's valid.
+
+---
+
+## `dayfirst=True`
+
+Why?
+
+Hospital B uses:
+
+```text
+15/01/1999
+```
+
+Without `dayfirst=True`, Pandas might interpret:
+
+```text
+04/05/2025
+```
+
+as:
+
+- April 5th
+
+instead of
+
+- 4 May
+
+This is one of the most common ETL bugs worldwide.
+
+---
+
+# Step 2: Update the Pipeline
+
+After cleaning gender:
+
+```python
+dataframe = self.cleaner.clean_gender(dataframe)
+
+dataframe = self.cleaner.clean_date_of_birth(dataframe)
+```
+
+Now the pipeline becomes:
+
+```text
+Extract
+     ↓
+Profile
+     ↓
+Standardize Columns
+     ↓
+Clean Gender
+     ↓
+Normalize Dates
+     ↓
+Return DataFrame
+```
+
+---
+
+# Step 3: Test
+
+Before:
+
+| date_of_birth    |
+| ---------------- |
+| 1999-01-15       |
+| 15/01/1999       |
+| January 15, 1999 |
+| invalid          |
+
+After:
+
+| date_of_birth |
+| ------------- |
+| 1999-01-15    |
+| 1999-01-15    |
+| 1999-01-15    |
+| NaT           |
+
+Notice something.
+
+We haven't rejected the invalid record.
+
+That's intentional.
+
+Cleaning and validation are different stages.
+
+---
+
+# Let's Verify the Type
+
+Run:
+
+```python
+print(dataframe.dtypes)
+```
+
+Expected:
+
+```text
+patient_id                object
+full_name                 object
+gender                    object
+date_of_birth     datetime64[ns]
+phone_number              object
+district                  object
+```
+
+This is much better than storing dates as plain strings.
+
+---
+
+# Why Not Convert Back to a String?
+
+Some tutorials do this:
+
+```python
+.strftime("%Y-%m-%d")
+```
+
+I wouldn't.
+
+Why?
+
+Because once you convert back to a string, you lose the advantages of a true datetime type.
+
+We'll keep it as a datetime in Pandas.
+
+When we load into PostgreSQL, SQLAlchemy will map it to a `DATE` column.
+
+That's exactly what we want.
+
+---
+
+# Interview Corner
+
+A common question is:
+
+> "Why did you use `errors='coerce'` instead of raising an exception?"
+
+A strong answer:
+
+> "ETL pipelines should process as much valid data as possible. Invalid date values are converted to `NaT` so the pipeline continues running. The Validation layer then identifies and reports those records according to business rules, rather than failing the entire job because of a few bad rows."
+
+That answer demonstrates a key ETL principle: resilient pipelines.
+
+---
+
+# Before Sprint 14
+
+We're about to address another issue you've already encountered naturally:
+
+```text
+0788123456
+```
+
+became
+
+```text
+788123456
+```
+
+because Pandas treated the phone number as an integer.
+
+This is an excellent real-world example of why ETL engineers care about data types during extraction. In the next sprint, we'll redesign our extractors to preserve business identifiers such as phone numbers by explicitly controlling column types. You'll learn why identifiers should almost never be stored as numeric types and how to make your extraction layer smarter without moving business logic into it. This change will also improve the quality of every downstream transformation.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-14</b></summary>
+
+Excellent. This sprint is one of my favorites because it teaches a lesson that separates junior developers from data engineers.
+
+You already discovered the bug yourself.
+
+```text
+0788123456
+```
+
+became
+
+```text
+788123456
+```
+
+Nothing crashed.
+
+No exception occurred.
+
+The pipeline "worked."
+
+But the data became wrong.
+
+This is the most dangerous kind of ETL bug: **silent data corruption**.
+
+---
+
+# Sprint 14: Preserve Business Identifiers During Extraction
+
+## User Story
+
+> As a data engineer, I want business identifiers such as phone numbers and patient IDs preserved exactly as received so downstream systems receive accurate data.
+
+---
+
+# First Principle
+
+Ask yourself:
+
+Is a phone number a number?
+
+Mathematically:
+
+```text
+0788123456 + 1
+```
+
+doesn't make sense.
+
+Can you multiply a phone number?
+
+Divide it?
+
+Average it?
+
+No.
+
+A phone number is an identifier.
+
+Identifiers are text.
+
+The same applies to:
+
+- Patient IDs
+- National IDs
+- Passport numbers
+- Medical Record Numbers (MRNs)
+- ZIP codes
+- Postal codes
+
+If you store them as integers, you lose information.
+
+---
+
+# Where Should We Fix This?
+
+Many beginners write:
+
+```python
+df["phone_number"] = df["phone_number"].astype(str)
+```
+
+inside the cleaning step.
+
+That works...
+
+But it's the wrong layer.
+
+Remember our ETL responsibilities:
+
+| Stage     | Responsibility         |
+| --------- | ---------------------- |
+| Extract   | Read data correctly    |
+| Transform | Change business values |
+| Validate  | Check quality          |
+| Load      | Save data              |
+
+The Extract layer should read the data using the correct data types.
+
+---
+
+# Updating the CSV Extractor
+
+Instead of:
+
+```python
+return pd.read_csv(source)
+```
+
+we'll explicitly define data types.
+
+```python
+from pathlib import Path
+
+import pandas as pd
+
+from src.extract.base import BaseExtractor
+
+
+class CSVExtractor(BaseExtractor):
+    """Extract data from CSV files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        return pd.read_csv(
+            source,
+            dtype={
+                "Patient ID": "string",
+                "Phone": "string",
+            },
+        )
+```
+
+Notice something.
+
+We're preserving identifiers exactly as they appear.
+
+---
+
+# Updating the Excel Extractor
+
+Excel is slightly different.
+
+```python
+class ExcelExtractor(BaseExtractor):
+    """Extract data from Excel files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        return pd.read_excel(
+            source,
+            dtype={
+                "ID": "string",
+                "Telephone": "string",
+            },
+        )
+```
+
+---
+
+# Updating the JSON Extractor
+
+JSON usually preserves strings naturally.
+
+But we still make it explicit.
+
+```python
+class JSONExtractor(BaseExtractor):
+    """Extract data from JSON files."""
+
+    def extract(self, source: Path) -> pd.DataFrame:
+        dataframe = pd.read_json(source)
+
+        dataframe["patient_id"] = dataframe["patient_id"].astype("string")
+        dataframe["phone"] = dataframe["phone"].astype("string")
+
+        return dataframe
+```
+
+---
+
+# Why Not Convert Every Column to String?
+
+I've seen beginners do this:
+
+```python
+df = df.astype(str)
+```
+
+Never do that.
+
+Why?
+
+Because then:
+
+Dates become strings again.
+
+Numbers become strings.
+
+Booleans become strings.
+
+You lose useful types.
+
+Only preserve identifiers as strings.
+
+---
+
+# Verify the Fix
+
+Run:
+
+```python
+print(dataframe.dtypes)
+```
+
+Expected:
+
+```text
+patient_id         string
+full_name          object
+gender             object
+date_of_birth      datetime64[ns]
+phone_number       string
+district           object
+```
+
+Much better.
+
+---
+
+# Verify the Values
+
+Run:
+
+```python
+print(dataframe["phone_number"])
+```
+
+Expected:
+
+```text
+0    0788123456
+1    0788456789
+```
+
+Notice the leading zero is still there.
+
+Mission accomplished.
+
+---
+
+# Another Real-World Scenario
+
+Suppose another hospital sends:
+
+```text
+00123456789
+```
+
+If Pandas reads it as an integer:
+
+```text
+123456789
+```
+
+You've permanently lost the leading zeros.
+
+No cleaning function can recover them because the original information is gone.
+
+That's why data engineers care so much about reading data correctly.
+
+---
+
+# Small Refactor
+
+Our extractors now repeat the `dtype` dictionaries.
+
+As the project grows, duplication becomes a maintenance problem.
+
+Let's centralize the schema.
+
+Create:
+
+```text
+src/
+    extract/
+        schemas.py
+```
+
+```python
+CSV_DTYPES = {
+    "Patient ID": "string",
+    "Phone": "string",
+}
+
+EXCEL_DTYPES = {
+    "ID": "string",
+    "Telephone": "string",
+}
+```
+
+Then use:
+
+```python
+from src.extract.schemas import CSV_DTYPES
+
+return pd.read_csv(
+    source,
+    dtype=CSV_DTYPES,
+)
+```
+
+Now if another identifier column is added, we update one place.
+
+---
+
+# Interview Question
+
+A hiring manager asks:
+
+> "Why store phone numbers as strings instead of integers?"
+
+A strong answer:
+
+> "Phone numbers are business identifiers, not numeric values. They aren't used in mathematical operations, and storing them as integers removes leading zeros and formatting information. Reading them as strings preserves the original data and prevents silent corruption during extraction."
+
+That's exactly the kind of practical reasoning interviewers look for.
+
+---
+
+# 🚀 Before Sprint 15
+
+So far we've standardized:
+
+- Column names
+- Gender values
+- Date formats
+- Identifier data types
+
+Our pipeline is getting stronger, but it still accepts bad data without checking it.
+
+The next major milestone is the **Validation layer**, where we'll start enforcing business rules such as:
+
+- Patient ID must not be missing.
+- Date of birth must not be in the future.
+- Gender must be either `Male` or `Female`.
+- Phone numbers must match Rwanda's expected format.
+- Duplicate patient IDs should be detected.
+
+This is where your project starts looking like a production-grade ETL pipeline rather than a data cleaning script. We'll also introduce validation reports and failed-record handling, both of which are common requirements in enterprise data engineering.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-15</b></summary>
+
+Excellent. We've now reached what I consider the heart of professional ETL.
+
+Many beginners think ETL is:
+
+```text
+Read CSV
+↓
+
+Clean Data
+↓
+
+Insert into Database
+```
+
+Professional ETL is:
+
+```text
+Extract
+↓
+
+Transform
+↓
+
+Validate
+↓
+
+Load
+↓
+
+Report
+```
+
+Notice something important.
+
+**Validation is its own stage.**
+
+That distinction comes up frequently in ETL interviews.
+
+---
+
+# Sprint 15: Build the Validation Framework
+
+## Business Requirement
+
+> As a data quality analyst, I want invalid records identified before loading so only trusted data reaches the warehouse.
+
+Notice the wording.
+
+It doesn't say:
+
+> Delete invalid records.
+
+It says:
+
+> Identify them.
+
+That's an important difference.
+
+---
+
+# First Engineering Principle
+
+Validation should answer one question:
+
+> "Is this record acceptable?"
+
+It should never modify the data.
+
+For example:
+
+❌ Wrong
+
+```python
+gender = gender.title()
+```
+
+That's cleaning.
+
+✅ Correct
+
+```python
+gender in {"Male", "Female"}
+```
+
+That's validation.
+
+Keep those responsibilities separate.
+
+---
+
+# Designing the Validation Layer
+
+Instead of writing one huge validator:
+
+```python
+validate_everything()
+```
+
+We'll make each rule independent.
+
+Our structure becomes:
+
+```text
+src/
+└── validate/
+    ├── __init__.py
+    ├── validator.py
+    ├── rules.py
+    └── report.py
+```
+
+Notice the separation.
+
+- `rules.py` contains business rules.
+- `validator.py` executes them.
+- `report.py` summarizes the results.
+
+This makes the framework easy to extend.
+
+---
+
+# Step 1: Define Validation Rules
+
+Create `src/validate/rules.py`
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ValidationRule:
+    name: str
+    description: str
+```
+
+Now define our first rules.
+
+```python
+PATIENT_ID_REQUIRED = ValidationRule(
+    name="patient_id_required",
+    description="Patient ID must not be missing.",
+)
+
+VALID_GENDER = ValidationRule(
+    name="valid_gender",
+    description="Gender must be Male or Female.",
+)
+
+VALID_DATE_OF_BIRTH = ValidationRule(
+    name="valid_date_of_birth",
+    description="Date of birth must be a valid date.",
+)
+```
+
+Why use a dataclass?
+
+Because later we'll attach metadata like:
+
+- Severity
+- Error code
+- Category
+
+without changing the rest of the project.
+
+---
+
+# Step 2: Build the Validator
+
+Create `validator.py`
+
+```python
+import pandas as pd
+
+
+class DataValidator:
+    """Runs business validation rules."""
+
+    def validate(self, dataframe: pd.DataFrame) -> dict:
+        return {
+            "missing_patient_ids": dataframe["patient_id"].isna().sum(),
+            "invalid_genders": (
+                ~dataframe["gender"].isin(["Male", "Female"])
+            ).sum(),
+            "invalid_dates": dataframe["date_of_birth"].isna().sum(),
+        }
+```
+
+Notice something.
+
+We're returning counts.
+
+Not deleting rows.
+
+Not fixing data.
+
+Validation reports problems.
+
+---
+
+# Why Count Instead of Returning Rows?
+
+Because managers usually ask:
+
+> "How bad is today's data?"
+
+They don't need every row immediately.
+
+They want a summary like:
+
+```text
+Missing Patient IDs: 3
+Invalid Gender Values: 8
+Invalid Dates: 2
+```
+
+Later we'll also save the failed rows.
+
+For now, the summary is enough.
+
+---
+
+# Step 3: Integrate into the Pipeline
+
+In `ETLPipeline.__init__`:
+
+```python
+from src.validate.validator import DataValidator
+
+self.validator = DataValidator()
+```
+
+After the cleaning steps:
+
+```python
+validation_results = self.validator.validate(dataframe)
+
+print("\nValidation Report")
+print(validation_results)
+```
+
+Now the pipeline becomes:
+
+```text
+Extract
+      ↓
+Profile
+      ↓
+Standardize
+      ↓
+Clean Gender
+      ↓
+Normalize Dates
+      ↓
+Validate
+      ↓
+Return DataFrame
+```
+
+---
+
+# Step 4: Test
+
+Let's intentionally introduce bad data.
+
+```text
+Patient ID,Gender,DOB
+P001,F,1999-01-15
+,M,2000-03-01
+P003,Unknown,banana
+```
+
+After transformation:
+
+```text
+Patient ID | Gender | DOB
+--------------------------------
+P001       | Female | 1999-01-15
+           | Male   | 2000-03-01
+P003       | NaN    | NaT
+```
+
+Validation output:
+
+```text
+Validation Report
+
+Missing Patient IDs: 1
+Invalid Genders: 1
+Invalid Dates: 1
+```
+
+Exactly what we want.
+
+The pipeline continues running while clearly reporting the issues.
+
+---
+
+# Why Didn't We Stop the Pipeline?
+
+This is another interview question.
+
+Imagine processing:
+
+- 2 million records
+- 3 invalid records
+
+Should the entire ETL job fail?
+
+Usually, no.
+
+Most production systems:
+
+- Process valid records.
+- Quarantine invalid records.
+- Produce a validation report.
+- Notify the operations team.
+
+We'll build that quarantine mechanism in a later sprint.
+
+---
+
+# Improving the Output
+
+Instead of printing a dictionary:
+
+```text
+{
+    'missing_patient_ids': 1,
+    'invalid_genders': 2
+}
+```
+
+Let's make it more readable.
+
+Create `report.py`
+
+```python
+class ValidationReport:
+    @staticmethod
+    def print(results: dict) -> None:
+        print("\nValidation Report")
+        print("-" * 30)
+
+        for rule, count in results.items():
+            print(f"{rule}: {count}")
+```
+
+Then in the pipeline:
+
+```python
+ValidationReport.print(validation_results)
+```
+
+Expected output:
+
+```text
+Validation Report
+------------------------------
+missing_patient_ids: 1
+invalid_genders: 1
+invalid_dates: 1
+```
+
+Much cleaner.
+
+---
+
+# Interview Corner
+
+Question:
+
+> "Why separate validation from transformation?"
+
+Strong answer:
+
+> "Transformation standardizes and cleans data to match the target schema, while validation checks whether the transformed data satisfies business rules. Separating these concerns makes the pipeline easier to maintain, improves testability, and allows the validation stage to generate data quality reports without modifying the data."
+
+---
+
+# 🚀 One Change I'd Make Before the Next Sprint
+
+This is where I'd stop writing features for a moment and introduce **automated testing**.
+
+Right now we're manually running `main.py` after every change.
+
+That's fine for learning, but not for production.
+
+Before we implement loading into PostgreSQL, I'd like us to add `pytest` and start writing unit tests for every transformation and validation rule. For example:
+
+- `test_standardize_columns.py`
+- `test_clean_gender.py`
+- `test_clean_date_of_birth.py`
+- `test_validate_patient_id.py`
+
+With those tests in place, every future change becomes much safer because we can verify the entire ETL pipeline in seconds. It also demonstrates a software engineering mindset, which is something employers value alongside ETL knowledge.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-16</b></summary>
+
+I was actually hoping we'd reach this point.
+
+Up to now, we've built a good ETL pipeline, but if you showed it to a senior data engineer, they'd probably ask:
+
+> "Where are your tests?"
+
+In production, ETL without tests is risky.
+
+One change to a transformation rule can silently corrupt millions of records.
+
+So before we write the Load layer, we're going to become software engineers for one sprint.
+
+---
+
+# Sprint 16: Unit Testing the ETL Pipeline
+
+## Business Requirement
+
+> As an engineering team, we want automated tests so changes to transformation and validation rules don't introduce regressions.
+
+Notice something.
+
+This requirement isn't for the business.
+
+It's for the engineering team.
+
+That's common in real projects.
+
+---
+
+# Why Test ETL?
+
+Imagine you change this mapping:
+
+```python
+"F": "Female"
+```
+
+to
+
+```python
+"F": "F"
+```
+
+The code still runs.
+
+No exceptions.
+
+No warnings.
+
+But every dashboard now shows:
+
+```text
+Female: 0
+
+F: 450,000
+```
+
+Testing prevents these silent failures.
+
+---
+
+# Install pytest
+
+```bash
+pip install pytest
+```
+
+Freeze dependencies:
+
+```bash
+pip freeze > requirements.txt
+```
+
+---
+
+# Project Structure
+
+Create a `tests` directory.
+
+```text
+tests/
+
+    test_standardizer.py
+
+    test_cleaner.py
+
+    test_validator.py
+```
+
+Notice something.
+
+The structure mirrors `src`.
+
+That's intentional.
+
+---
+
+# Test 1: Column Standardization
+
+`tests/test_standardizer.py`
+
+```python
+import pandas as pd
+
+from src.transform.standardizer import DataStandardizer
+
+
+def test_standardize_hospital_a_columns():
+    dataframe = pd.DataFrame(
+        {
+            "Patient ID": ["P001"],
+            "Name": ["Alice"],
+            "Gender": ["F"],
+            "DOB": ["1999-01-15"],
+            "Phone": ["0788123456"],
+            "District": ["Gasabo"],
+        }
+    )
+
+    standardizer = DataStandardizer()
+
+    result = standardizer.standardize(
+        dataframe,
+        "hospital_a",
+    )
+
+    assert list(result.columns) == [
+        "patient_id",
+        "full_name",
+        "gender",
+        "date_of_birth",
+        "phone_number",
+        "district",
+    ]
+```
+
+Notice how small the test is.
+
+One responsibility.
+
+One assertion.
+
+---
+
+# Test 2: Gender Cleaning
+
+`tests/test_cleaner.py`
+
+```python
+import pandas as pd
+
+from src.transform.cleaners import DataCleaner
+
+
+def test_gender_standardization():
+    dataframe = pd.DataFrame(
+        {
+            "gender": [
+                "F",
+                "Female",
+                "female",
+                "MALE",
+                "m",
+            ]
+        }
+    )
+
+    cleaner = DataCleaner()
+
+    result = cleaner.clean_gender(dataframe)
+
+    assert result["gender"].tolist() == [
+        "Female",
+        "Female",
+        "Female",
+        "Male",
+        "Male",
+    ]
+```
+
+Simple.
+
+Readable.
+
+---
+
+# Test 3: Date Cleaning
+
+Add another test.
+
+```python
+def test_date_conversion():
+    dataframe = pd.DataFrame(
+        {
+            "date_of_birth": [
+                "1999-01-15",
+                "15/01/1999",
+                "invalid",
+            ]
+        }
+    )
+
+    cleaner = DataCleaner()
+
+    result = cleaner.clean_date_of_birth(dataframe)
+
+    assert result["date_of_birth"].isna().sum() == 1
+```
+
+We're checking behavior, not implementation.
+
+That's a good testing principle.
+
+---
+
+# Test 4: Validator
+
+`tests/test_validator.py`
+
+```python
+import pandas as pd
+
+from src.validate.validator import DataValidator
+
+
+def test_validation_counts():
+    dataframe = pd.DataFrame(
+        {
+            "patient_id": ["P001", None],
+            "gender": ["Male", "Unknown"],
+            "date_of_birth": [
+                "1999-01-15",
+                None,
+            ],
+        }
+    )
+
+    dataframe["date_of_birth"] = pd.to_datetime(
+        dataframe["date_of_birth"],
+        errors="coerce",
+    )
+
+    validator = DataValidator()
+
+    report = validator.validate(dataframe)
+
+    assert report["missing_patient_ids"] == 1
+    assert report["invalid_genders"] == 1
+    assert report["invalid_dates"] == 1
+```
+
+This test verifies all three business rules.
+
+---
+
+# Running Tests
+
+From the project root:
+
+```bash
+pytest
+```
+
+Expected:
+
+```text
+============================
+
+4 passed
+
+============================
+```
+
+If one transformation breaks, you'll immediately know.
+
+---
+
+# Why Not Test Private Methods?
+
+Because users don't interact with private methods.
+
+They use public methods like:
+
+```python
+clean_gender()
+
+validate()
+
+standardize()
+```
+
+Test behavior.
+
+Not implementation details.
+
+---
+
+# Add Testing to GitHub Actions
+
+Create:
+
+```text
+.github/
+
+    workflows/
+
+        ci.yml
+```
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - run: pytest
+```
+
+Now every push automatically runs your tests.
+
+This is exactly what companies do.
+
+---
+
+# Interview Corner
+
+An interviewer asks:
+
+> "Why write unit tests for ETL pipelines?"
+
+A strong answer:
+
+> "ETL pipelines transform large volumes of data, so a small change can silently corrupt thousands of records. Unit tests verify transformation and validation rules in isolation, allowing regressions to be detected automatically before deployment. They also make refactoring safer and improve confidence in the pipeline."
+
+---
+
+# 🚀 Now We Reach the Final Major Component
+
+Everything we've built so far has been preparing for one goal:
+
+```text
+Extract
+      ↓
+Transform
+      ↓
+Validate
+      ↓
+Load
+```
+
+The next sprint is the **Load layer**, where we'll persist only valid records into PostgreSQL using SQLAlchemy ORM.
+
+Unlike many tutorials that simply call `to_sql()`, we'll build a production-style loader with:
+
+- Database transactions.
+- Bulk inserts.
+- Rollback on failure.
+- Job statistics.
+- ETL run tracking.
+
+This is where your project will begin to resemble the responsibilities described in the job posting, especially around building reliable, maintainable data integration pipelines.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-17</b></summary>
+
+Excellent. This is the sprint we've been building toward since the beginning.
+
+Everything so far has prepared us for this moment.
+
+```text
+Extract
+    ↓
+Transform
+    ↓
+Validate
+    ↓
+Load  ← We're here
+```
+
+This is where many ETL tutorials take a shortcut and write:
+
+```python
+dataframe.to_sql(...)
+```
+
+We're not going to do that.
+
+If you use `to_sql()` for everything, you'll learn very little about how production ETL systems interact with databases.
+
+We'll build a proper loading layer using SQLAlchemy ORM.
+
+---
+
+# Sprint 17: Build the Load Layer
+
+## Business Requirement
+
+> As a data engineer, I want validated patient records stored in the data warehouse so analysts have reliable data for reporting.
+
+---
+
+# First Principle
+
+The loader should have exactly one responsibility:
+
+> Persist valid data.
+
+It should not:
+
+- Rename columns
+- Fix dates
+- Clean gender values
+- Detect duplicates
+
+Those jobs are already finished.
+
+The loader trusts the previous stages.
+
+---
+
+# Project Structure
+
+Create a new package:
+
+```text
+src/
+└── load/
+    ├── __init__.py
+    ├── loader.py
+    └── repository.py
+```
+
+Notice we introduced `repository.py`.
+
+Many ETL tutorials skip this layer.
+
+We won't.
+
+Why?
+
+Because loading records and interacting with the database are two different responsibilities.
+
+---
+
+# Step 1: Create the ORM Model
+
+We created the `Base` class earlier.
+
+Now let's create our first real table.
+
+`src/database/models.py`
+
+```python
+from datetime import date
+
+from sqlalchemy import Date, Integer, String
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Patient(Base):
+    __tablename__ = "patients"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    patient_id: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        unique=True,
+    )
+
+    full_name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    gender: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+    )
+
+    date_of_birth: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+    )
+
+    phone_number: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+    )
+
+    district: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+```
+
+Notice we're using proper SQL types instead of generic strings.
+
+---
+
+# Step 2: The Repository
+
+Create:
+
+`src/load/repository.py`
+
+```python
+from sqlalchemy.orm import Session
+
+from src.database.models import Patient
+
+
+class PatientRepository:
+    """Handles database operations for patients."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def save_all(self, patients: list[Patient]) -> None:
+        self.session.add_all(patients)
+```
+
+This class knows how to talk to the database.
+
+It knows nothing about CSV files or transformations.
+
+---
+
+# Step 3: Build the Loader
+
+`src/load/loader.py`
+
+```python
+from src.database.models import Patient
+from src.load.repository import PatientRepository
+
+
+class DataLoader:
+    """Loads validated data into PostgreSQL."""
+
+    def __init__(self, session):
+        self.repository = PatientRepository(session)
+
+    def load(self, dataframe):
+        patients = []
+
+        for row in dataframe.itertuples(index=False):
+            patients.append(
+                Patient(
+                    patient_id=row.patient_id,
+                    full_name=row.full_name,
+                    gender=row.gender,
+                    date_of_birth=row.date_of_birth.date(),
+                    phone_number=row.phone_number,
+                    district=row.district,
+                )
+            )
+
+        self.repository.save_all(patients)
+```
+
+---
+
+# Why `itertuples()`?
+
+Many beginners write:
+
+```python
+for _, row in dataframe.iterrows():
+```
+
+`iterrows()` is easy to read but slower.
+
+`itertuples()` is faster and preserves data types better.
+
+For ETL workloads, that's the preferred choice.
+
+---
+
+# Step 4: Database Transactions
+
+We never want this:
+
+```text
+1000 rows
+
+↓
+
+700 inserted
+
+↓
+
+Crash
+
+↓
+
+300 missing
+```
+
+That's inconsistent.
+
+Instead, use transactions.
+
+Update the loader:
+
+```python
+def load(self, dataframe):
+    try:
+        ...
+        self.repository.save_all(patients)
+        self.repository.session.commit()
+
+    except Exception:
+        self.repository.session.rollback()
+        raise
+```
+
+Now loading is atomic.
+
+Either:
+
+- everything loads
+
+or
+
+- nothing loads
+
+This is one of the most important database concepts.
+
+---
+
+# Step 5: Integrate into the Pipeline
+
+Add:
+
+```python
+from sqlalchemy.orm import Session
+
+from src.load.loader import DataLoader
+```
+
+In `ETLPipeline.__init__`:
+
+```python
+self.loader = DataLoader(session)
+```
+
+Then after validation:
+
+```python
+self.loader.load(dataframe)
+```
+
+Now our pipeline finally becomes:
+
+```text
+Extract
+      ↓
+Profile
+      ↓
+Standardize
+      ↓
+Clean
+      ↓
+Validate
+      ↓
+Load
+```
+
+A complete ETL workflow.
+
+---
+
+# Test
+
+Run:
+
+```bash
+python main.py
+```
+
+Then connect to PostgreSQL.
+
+```sql
+SELECT *
+FROM patients;
+```
+
+Expected:
+
+| patient_id | full_name   | gender | district |
+| ---------- | ----------- | ------ | -------- |
+| P001       | Alice Smith | Female | Gasabo   |
+| P002       | John Doe    | Male   | Kicukiro |
+
+Success.
+
+The warehouse now contains standardized, validated data.
+
+---
+
+# A Small Refactor
+
+There's one thing I don't like in the current loader:
+
+```python
+Patient(
+    ...
+)
+```
+
+is built directly inside the loop.
+
+As the model grows, this becomes harder to maintain.
+
+A cleaner approach is:
+
+```python
+class PatientMapper:
+    @staticmethod
+    def from_dataframe_row(row):
+        return Patient(...)
+```
+
+Then the loader simply does:
+
+```python
+patients = [
+    PatientMapper.from_dataframe_row(row)
+    for row in dataframe.itertuples(index=False)
+]
+```
+
+This separates mapping from persistence.
+
+We'll introduce this refactor later when we add more warehouse tables.
+
+---
+
+# Interview Corner
+
+A strong interview question here is:
+
+> "Why use transactions during the load stage?"
+
+A good answer:
+
+> "Transactions guarantee atomicity. If an error occurs while loading records, the entire transaction is rolled back, preventing partial data from entering the warehouse. This keeps analytical datasets consistent and avoids situations where reports are built from incomplete loads."
+
+---
+
+## 🚀 Before Sprint 18
+
+We now have a working ETL pipeline, but it still has one major weakness.
+
+If you run it twice with the same input, PostgreSQL will reject the duplicate `patient_id` values because of the unique constraint.
+
+In real ETL systems, pipelines are expected to be **idempotent**, meaning you can safely rerun the same job without creating duplicates or corrupting data.
+
+Our next sprint will implement incremental loading and upserts using PostgreSQL's conflict handling. That will move the project much closer to the kind of reliable, repeatable pipelines used in production environments.
+
+---
+
+<details>
+    <summary><b>session integration in ETLPipeline</b></summary>
+
+Excellent question. This is exactly the point where many tutorials skip important details.
+
+The short answer is:
+
+> `session` comes from SQLAlchemy's `Session` object, which is created from the database `engine`.
+
+Let's build it properly instead of taking shortcuts.
+
+---
+
+# First, understand the relationship
+
+Think of it like this:
+
+```text
+PostgreSQL Database
+        ▲
+        │
+      Engine
+        ▲
+        │
+   Session Factory
+        ▲
+        │
+     Session
+        ▲
+        │
+   PatientRepository
+        ▲
+        │
+    DataLoader
+        ▲
+        │
+   ETLPipeline
+```
+
+Each layer has one responsibility.
+
+- Engine → Connects to PostgreSQL.
+- Session Factory → Creates database sessions.
+- Session → Represents one conversation (transaction) with the database.
+- Repository → Executes database operations.
+- Loader → Uses the repository.
+- Pipeline → Uses the loader.
+
+---
+
+# Step 1: Update `connection.py`
+
+You probably already have something similar to this:
+
+```python
+from sqlalchemy import create_engine
+
+from src.config.settings import settings
+
+engine = create_engine(settings.database_url)
+```
+
+Now improve it.
+
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from src.config.settings import settings
+
+engine = create_engine(
+    settings.database_url,
+    echo=False,
+)
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+)
+```
+
+Now we have two things:
+
+- `engine`
+- `SessionLocal`
+
+Notice:
+
+`SessionLocal` is **not** a session.
+
+It is a factory that creates sessions.
+
+---
+
+# Step 2: Create a session
+
+Whenever you need to talk to the database:
+
+```python
+from src.database.connection import SessionLocal
+
+session = SessionLocal()
+```
+
+Now you have:
+
+```text
+Session
+```
+
+which can:
+
+- insert
+- update
+- delete
+- commit
+- rollback
+
+---
+
+# Step 3: Update `ETLPipeline`
+
+Instead of passing a session into the constructor, I recommend letting the pipeline create its own session for now.
+
+```python
+from src.database.connection import SessionLocal
+from src.load.loader import DataLoader
+
+class ETLPipeline:
+
+    def __init__(self):
+        self.session = SessionLocal()
+
+        self.loader = DataLoader(self.session)
+```
+
+Now everything works.
+
+---
+
+# Step 4: Close the session
+
+This is something beginners often forget.
+
+Database sessions should always be closed.
+
+Instead of:
+
+```python
+def run(...):
+    ...
+```
+
+do this:
+
+```python
+def run(self, source):
+    try:
+        ...
+        self.loader.load(dataframe)
+
+    finally:
+        self.session.close()
+```
+
+Now the connection is released even if something fails.
+
+---
+
+# Even Better Design (Recommended)
+
+While the above works, there's an even cleaner approach.
+
+The pipeline shouldn't own a database session for its entire lifetime.
+
+It only needs one while it's running.
+
+Instead:
+
+```python
+class ETLPipeline:
+
+    def run(self, source):
+
+        session = SessionLocal()
+
+        try:
+
+            loader = DataLoader(session)
+
+            ...
+
+            loader.load(dataframe)
+
+        finally:
+
+            session.close()
+```
+
+This is called **short-lived sessions**.
+
+It's the approach most production applications use.
+
+---
+
+# Why not create the session inside `DataLoader`?
+
+Some people write:
+
+```python
+class DataLoader:
+
+    def __init__(self):
+
+        self.session = SessionLocal()
+```
+
+I don't recommend this.
+
+Why?
+
+Because now `DataLoader` decides how to connect to the database.
+
+That makes testing much harder.
+
+Passing the session into the loader is called **dependency injection**.
+
+It has several benefits:
+
+- Easier to test.
+- Easier to mock.
+- Easier to reuse.
+- Easier to replace the database later.
+
+Interviewers love hearing "dependency injection."
+
+---
+
+# What We'll Do Later
+
+This is still not the final architecture.
+
+Once we introduce Airflow, the workflow becomes:
+
+```text
+Airflow DAG
+      │
+      ▼
+ETLPipeline
+      │
+      ▼
+SessionLocal()
+      │
+      ▼
+DataLoader
+      │
+      ▼
+Repository
+      │
+      ▼
+PostgreSQL
+```
+
+The session is created at the beginning of the ETL run and closed at the end.
+
+That's exactly how production ETL jobs work.
+
+## One thing I'd change from the previous sprint
+
+I wouldn't inject `session` into `ETLPipeline.__init__()` at all. Instead, I'd create it inside `run()` using a context manager:
+
+```python
+from src.database.connection import SessionLocal
+
+def run(self, source: Path):
+    with SessionLocal() as session:
+        loader = DataLoader(session)
+
+        # extract
+        # transform
+        # validate
+        # load
+```
+
+This is cleaner because:
+
+- A session exists only for the duration of one ETL run.
+- It closes automatically.
+- Every pipeline execution gets a fresh transaction.
+- You avoid keeping idle database connections open.
+
+This is the pattern I recommend we adopt before we continue, because it's much closer to how production SQLAlchemy applications are written.
+
+</details>
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-18</b></summary>
+
+Great. Before we implement incremental loading and upserts, we will make the session handling cleaner as discussed. This is a small refactor, but it is important because it prepares the project for production-style execution.
+
+This sprint has two goals:
+
+1. Improve database session lifecycle management.
+2. Make the Load stage idempotent using PostgreSQL upserts.
+
+---
+
+# Sprint 18: Transaction Management and Idempotent Loading
+
+## Part 1: Refactor Database Session Management
+
+Currently, we have something like:
+
+```python
+self.session = SessionLocal()
+self.loader = DataLoader(self.session)
+```
+
+inside `ETLPipeline.__init__`.
+
+The problem:
+
+The pipeline object now owns a database connection.
+
+Imagine an Airflow job:
+
+```
+00:00 Pipeline starts
+00:05 Extraction completes
+00:10 Transformation completes
+00:15 Loading completes
+```
+
+The database connection stays open during the entire process.
+
+That is unnecessary.
+
+A better design:
+
+```
+Pipeline starts
+      |
+      |
+Create session
+      |
+      |
+Extract
+Transform
+Validate
+Load
+      |
+      |
+Close session
+```
+
+The session only exists when we need the database.
+
+---
+
+# Step 1: Update `connection.py`
+
+Open:
+
+```
+src/database/connection.py
+```
+
+Make sure it looks like:
+
+```python
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from src.config.settings import settings
+
+
+engine = create_engine(
+    settings.database_url,
+    echo=False,
+)
+
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+)
+```
+
+Now `SessionLocal()` creates a fresh session.
+
+---
+
+# Step 2: Update `ETLPipeline`
+
+Open:
+
+```
+src/pipeline/etl_pipeline.py
+```
+
+Remove:
+
+```python
+self.session = SessionLocal()
+self.loader = DataLoader(self.session)
+```
+
+from `__init__`.
+
+Your constructor becomes:
+
+```python
+from src.profiling.profiler import DataProfiler
+from src.transform.standardizer import DataStandardizer
+from src.transform.cleaners import DataCleaner
+from src.validate.validator import DataValidator
+
+
+class ETLPipeline:
+
+    def __init__(self):
+        self.profiler = DataProfiler()
+        self.standardizer = DataStandardizer()
+        self.cleaner = DataCleaner()
+        self.validator = DataValidator()
+```
+
+The pipeline now only owns reusable components.
+
+---
+
+# Step 3: Create the Session Inside `run()`
+
+Add:
+
+```python
+from src.database.connection import SessionLocal
+from src.load.loader import DataLoader
+```
+
+Then update your `run()` method.
+
+The structure becomes:
+
+```python
+def run(self, source):
+
+    dataframe = self.extract(source)
+
+    dataframe = self.standardize(dataframe)
+
+    dataframe = self.clean(dataframe)
+
+    validation = self.validator.validate(dataframe)
+
+    with SessionLocal() as session:
+
+        loader = DataLoader(session)
+
+        loader.load(dataframe)
+```
+
+The important part:
+
+```python
+with SessionLocal() as session:
+```
+
+Python automatically closes the session after the block finishes.
+
+---
+
+Now our architecture is:
+
+```
+ETLPipeline
+      |
+      |
+SessionLocal()
+      |
+      |
+DataLoader
+      |
+      |
+Repository
+      |
+      |
+PostgreSQL
+```
+
+Cleaner.
+
+---
+
+# Part 2: Making the Loader Idempotent
+
+Now we solve the bigger issue.
+
+Current behavior:
+
+First run:
+
+```
+P001
+P002
+P003
+```
+
+Database:
+
+```
+P001
+P002
+P003
+```
+
+Second run:
+
+```
+P001
+P002
+P003
+```
+
+Database says:
+
+```
+ERROR:
+duplicate key violates unique constraint
+```
+
+That is bad for scheduled pipelines.
+
+A production pipeline should safely handle reruns.
+
+---
+
+# What is an Upsert?
+
+Upsert means:
+
+```
+INSERT
+or
+UPDATE
+```
+
+Meaning:
+
+If the record does not exist:
+
+```
+INSERT
+```
+
+If the record already exists:
+
+```
+UPDATE
+```
+
+Example:
+
+Existing database:
+
+| patient_id | name  |
+| ---------- | ----- |
+| P001       | Alice |
+
+Incoming data:
+
+| patient_id | name        |
+| ---------- | ----------- |
+| P001       | Alice Smith |
+
+Instead of failing:
+
+The database updates:
+
+| patient_id | name        |
+| ---------- | ----------- |
+| P001       | Alice Smith |
+
+---
+
+# Step 4: Update Repository
+
+Open:
+
+```
+src/load/repository.py
+```
+
+Currently:
+
+```python
+self.session.add_all(patients)
+```
+
+Replace it with PostgreSQL conflict handling.
+
+```python
+from sqlalchemy.dialects.postgresql import insert
+
+from src.database.models import Patient
+
+
+class PatientRepository:
+
+    def __init__(self, session):
+        self.session = session
+
+
+    def save_all(self, patients):
+
+        values = [
+            {
+                "patient_id": patient.patient_id,
+                "full_name": patient.full_name,
+                "gender": patient.gender,
+                "date_of_birth": patient.date_of_birth,
+                "phone_number": patient.phone_number,
+                "district": patient.district,
+            }
+            for patient in patients
+        ]
+
+        statement = insert(Patient).values(values)
+
+        statement = statement.on_conflict_do_update(
+            index_elements=["patient_id"],
+            set_={
+                "full_name": statement.excluded.full_name,
+                "gender": statement.excluded.gender,
+                "date_of_birth": statement.excluded.date_of_birth,
+                "phone_number": statement.excluded.phone_number,
+                "district": statement.excluded.district,
+            },
+        )
+
+        self.session.execute(statement)
+```
+
+---
+
+# Let's understand this.
+
+This part:
+
+```python
+insert(Patient)
+```
+
+creates:
+
+```sql
+INSERT INTO patients
+```
+
+This:
+
+```python
+index_elements=["patient_id"]
+```
+
+means:
+
+"If patient_id already exists..."
+
+Because our model has:
+
+```python
+unique=True
+```
+
+on:
+
+```python
+patient_id
+```
+
+Then:
+
+```python
+on_conflict_do_update()
+```
+
+means:
+
+"Update instead of failing."
+
+---
+
+# Step 5: Update Loader Transaction Handling
+
+`loader.py`
+
+```python
+class DataLoader:
+
+    def __init__(self, session):
+        self.repository = PatientRepository(session)
+
+
+    def load(self, dataframe):
+
+        patients = []
+
+        for row in dataframe.itertuples(index=False):
+
+            patients.append(
+                Patient(
+                    patient_id=row.patient_id,
+                    full_name=row.full_name,
+                    gender=row.gender,
+                    date_of_birth=row.date_of_birth.date(),
+                    phone_number=row.phone_number,
+                    district=row.district,
+                )
+            )
+
+        self.repository.save_all(patients)
+
+        self.repository.session.commit()
+```
+
+Now:
+
+- Successful load → commit.
+- Failure → exception.
+
+We can add rollback handling afterward.
+
+---
+
+# Testing Idempotency
+
+Run the pipeline:
+
+```bash
+python main.py
+```
+
+Check:
+
+```sql
+SELECT COUNT(*) FROM patients;
+```
+
+Example:
+
+```
+2
+```
+
+Run again:
+
+```bash
+python main.py
+```
+
+Check again:
+
+```sql
+SELECT COUNT(*) FROM patients;
+```
+
+Still:
+
+```
+2
+```
+
+No duplicates.
+
+Now modify:
+
+```
+Alice Smith
+```
+
+to:
+
+```
+Alice Johnson
+```
+
+Run again.
+
+Database updates:
+
+```
+Alice Johnson
+```
+
+without inserting another row.
+
+---
+
+# Interview Corner
+
+Question:
+
+> "How do you make an ETL pipeline safe to rerun?"
+
+Strong answer:
+
+> "I design the pipeline to be idempotent. The load stage uses upsert logic based on business keys, so existing records are updated while new records are inserted. Database transactions ensure partial failures do not leave inconsistent states."
+
+---
+
+## Next Sprint Preview
+
+Now the pipeline has:
+
+✅ Extract
+✅ Profile
+✅ Transform
+✅ Validate
+✅ Load
+✅ Transactions
+✅ Idempotency
+
+The next missing production feature is **observability**.
+
+Right now, if the pipeline runs overnight and fails, nobody knows:
+
+- When it started.
+- How many records were processed.
+- How many failed.
+- Which stage failed.
+- How long extraction took.
+
+Next sprint we'll add:
+
+- Structured logging.
+- ETL job tracking table.
+- Execution metrics.
+- Pipeline run history.
+
+This maps directly to the job requirement around:
+
+> "Monitor system health, troubleshoot failures, and assist in diagnosing integration issues."
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-19</b></summary>
+
+Excellent. This is where your project starts looking like something a company would deploy.
+
+Right now, our pipeline either succeeds or fails, but after it finishes we don't know:
+
+- How long it took.
+- How many records were processed.
+- How many records failed validation.
+- Which file was processed.
+- Whether the job succeeded or failed.
+- Why it failed.
+
+Every production ETL system answers these questions.
+
+This is called **observability**.
+
+---
+
+# Sprint 19: Logging, Monitoring, and ETL Run Tracking
+
+## Business Requirement
+
+> As an operations engineer, I want every ETL execution recorded so failures can be investigated and pipeline performance monitored.
+
+This requirement aligns closely with the job description you shared:
+
+- Monitor system health.
+- Troubleshoot failures.
+- Maintain operational reliability.
+- Produce technical documentation.
+
+---
+
+# First Principle
+
+Don't use `print()`.
+
+Many beginners do:
+
+```python
+print("Extracting...")
+print("Loading...")
+print("Done!")
+```
+
+That works while learning.
+
+It doesn't work in production.
+
+Instead we use Python's built-in `logging` module.
+
+---
+
+# What Should We Log?
+
+Every ETL execution should answer:
+
+```text
+When did it start?
+
+Which file was processed?
+
+How many rows were extracted?
+
+How many passed validation?
+
+How many failed validation?
+
+Did loading succeed?
+
+How long did it take?
+
+If it failed, why?
+```
+
+---
+
+# Step 1: Create a Logger
+
+Project structure:
+
+```text
+src/
+├── logging/
+│   ├── __init__.py
+│   └── logger.py
+```
+
+`logger.py`
+
+```python
+import logging
+from pathlib import Path
+
+LOG_DIR = Path("logs")
+LOG_DIR.mkdir(exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    handlers=[
+        logging.FileHandler(LOG_DIR / "etl.log"),
+        logging.StreamHandler(),
+    ],
+)
+
+logger = logging.getLogger("etl")
+```
+
+Now instead of:
+
+```python
+print("Loading data...")
+```
+
+you write:
+
+```python
+logger.info("Loading data...")
+```
+
+---
+
+# Step 2: Add Logging to the Pipeline
+
+Example:
+
+```python
+logger.info("Starting ETL pipeline")
+
+logger.info("Extracting data")
+
+logger.info("Standardizing columns")
+
+logger.info("Cleaning data")
+
+logger.info("Running validation")
+
+logger.info("Loading into PostgreSQL")
+
+logger.info("Pipeline completed successfully")
+```
+
+If something fails:
+
+```python
+logger.exception("Pipeline failed")
+```
+
+Notice the use of `exception()`.
+
+It automatically includes the full traceback.
+
+---
+
+# Step 3: Measure Execution Time
+
+Python provides a high-resolution timer.
+
+```python
+from time import perf_counter
+```
+
+At the beginning of `run()`:
+
+```python
+start_time = perf_counter()
+```
+
+At the end:
+
+```python
+duration = perf_counter() - start_time
+
+logger.info(
+    "Pipeline completed in %.2f seconds",
+    duration,
+)
+```
+
+Output:
+
+```text
+Pipeline completed in 1.43 seconds
+```
+
+Now we know performance.
+
+---
+
+# Step 4: Create an ETL Job Model
+
+This is one of the features that makes the project stand out.
+
+Create another ORM model.
+
+```python
+class ETLJob(Base):
+    __tablename__ = "etl_jobs"
+
+    id = mapped_column(Integer, primary_key=True)
+
+    source_system = mapped_column(String(100))
+
+    source_file = mapped_column(String(255))
+
+    started_at = mapped_column(DateTime)
+
+    finished_at = mapped_column(DateTime)
+
+    status = mapped_column(String(20))
+
+    records_processed = mapped_column(Integer)
+
+    records_loaded = mapped_column(Integer)
+
+    records_failed = mapped_column(Integer)
+
+    execution_time_seconds = mapped_column(Float)
+
+    error_message = mapped_column(Text, nullable=True)
+```
+
+Notice something.
+
+This table has nothing to do with patients.
+
+It tracks ETL executions.
+
+---
+
+# Step 5: Save Every Pipeline Run
+
+Before extraction:
+
+```python
+job = ETLJob(
+    source_system=source_system,
+    source_file=str(source),
+    started_at=datetime.utcnow(),
+    status="RUNNING",
+)
+```
+
+After loading:
+
+```python
+job.finished_at = datetime.utcnow()
+
+job.status = "SUCCESS"
+
+job.records_processed = len(dataframe)
+
+job.records_loaded = len(dataframe)
+
+job.records_failed = 0
+
+job.execution_time_seconds = duration
+```
+
+If something fails:
+
+```python
+job.status = "FAILED"
+
+job.error_message = str(error)
+```
+
+Then commit.
+
+---
+
+# Example
+
+Suppose you run the pipeline.
+
+The `etl_jobs` table becomes:
+
+| id  | source     | status  | processed | loaded | failed | duration |
+| --- | ---------- | ------- | --------: | -----: | -----: | -------: |
+| 1   | hospital_a | SUCCESS |       250 |    250 |      0 |     1.82 |
+
+Second run:
+
+| id  | source     | status  | processed | loaded | failed | duration |
+| --- | ---------- | ------- | --------: | -----: | -----: | -------: |
+| 2   | hospital_b | SUCCESS |       180 |    179 |      1 |     1.34 |
+
+Third run:
+
+| id  | source     | status | processed | loaded | failed | duration |
+| --- | ---------- | ------ | --------: | -----: | -----: | -------: |
+| 3   | hospital_c | FAILED |         0 |      0 |      0 |     0.18 |
+
+Now operations has history.
+
+---
+
+# Step 6: Improve Validation
+
+Currently we return:
+
+```python
+{
+    "missing_patient_ids": 2,
+    "invalid_dates": 3,
+}
+```
+
+Let's make it richer.
+
+Create a dataclass.
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class ValidationSummary:
+    total_records: int
+    valid_records: int
+    invalid_records: int
+    errors: dict[str, int]
+```
+
+Instead of returning a dictionary, the validator returns:
+
+```python
+ValidationSummary(
+    total_records=250,
+    valid_records=247,
+    invalid_records=3,
+    errors={
+        "missing_patient_ids": 1,
+        "invalid_dates": 2,
+    },
+)
+```
+
+This is much easier to extend later.
+
+---
+
+# Interview Question
+
+An interviewer asks:
+
+> "Why keep an ETL job history table if log files already exist?"
+
+A strong answer:
+
+> "Logs are useful for debugging individual events, while a job history table provides structured operational metrics such as execution time, processed records, success rate, and failure counts. This enables dashboards, trend analysis, SLA monitoring, and automated alerting without parsing log files."
+
+---
+
+# Where We Are Now
+
+At this point, your project includes:
+
+- ✅ Modular extractors for CSV, Excel, and JSON.
+- ✅ Schema standardization.
+- ✅ Business value cleaning.
+- ✅ Data profiling.
+- ✅ Validation framework.
+- ✅ PostgreSQL loading with transactions.
+- ✅ Idempotent upserts.
+- ✅ Unit tests.
+- ✅ Structured logging.
+- ✅ ETL execution tracking.
+
+This is already a strong portfolio project.
+
+---
+
+## Next Sprint
+
+The next feature is one you'll almost certainly be asked about in an ETL interview:
+
+**Incremental ETL using watermarks.**
+
+Right now, every run reads every record, even if only one record changed. We'll redesign the pipeline to process only new or updated records using a watermark such as `last_modified`. This introduces concepts like full loads versus incremental loads, checkpoint storage, and change detection, which are widely used in production data engineering systems and tools like Airflow, Azure Data Factory, and Informatica.
+
+---
+
+<details>
+
+<summary><b>Full Guidance</b></summary>
+
+I like that suggestion. From this point onward, we'll treat this like we're pair programming. Every sprint will include:
+
+1. What we're building.
+2. Why we're building it.
+3. Which files to create.
+4. Which files to modify.
+5. Exactly what code to replace.
+6. The complete code after the change when a file changes significantly.
+7. How to test.
+8. The commit message.
+9. Common interview questions.
+
+That will make the project much easier to follow.
+
+---
+
+# Sprint 19: Logging and ETL Job Monitoring
+
+## Business Requirement
+
+Imagine your pipeline is scheduled to run every night at 2:00 AM using Airflow.
+
+At 8:00 AM, someone says:
+
+> "Yesterday's data didn't arrive."
+
+Without logging, all you know is:
+
+```text
+python main.py
+```
+
+You have no idea:
+
+- Did extraction fail?
+- Which file failed?
+- How many records were extracted?
+- Did loading fail?
+- How long did it take?
+
+A production ETL pipeline always answers those questions.
+
+---
+
+# What We'll Build
+
+By the end of this sprint, every pipeline execution will produce logs like:
+
+```text
+2026-07-25 10:02:01 INFO  Starting ETL pipeline
+2026-07-25 10:02:01 INFO  Reading data/raw/hospital_a/patients.csv
+2026-07-25 10:02:01 INFO  Extracted 200 records
+2026-07-25 10:02:02 INFO  Standardized columns
+2026-07-25 10:02:02 INFO  Cleaned gender values
+2026-07-25 10:02:02 INFO  Normalized dates
+2026-07-25 10:02:02 INFO  Validation completed
+2026-07-25 10:02:03 INFO  Loaded 198 records
+2026-07-25 10:02:03 INFO  Pipeline completed successfully
+```
+
+If something fails:
+
+```text
+2026-07-25 10:02:03 ERROR Database connection lost
+```
+
+Exactly what real companies expect.
+
+---
+
+# Step 1: Create a Logging Package
+
+Create a new directory.
+
+```
+src/
+    logging/
+        __init__.py
+        logger.py
+```
+
+---
+
+# Step 2: Create `logger.py`
+
+File:
+
+```
+src/logging/logger.py
+```
+
+Add:
+
+```python
+import logging
+from pathlib import Path
+
+LOG_DIRECTORY = Path("logs")
+LOG_DIRECTORY.mkdir(exist_ok=True)
+
+LOG_FILE = LOG_DIRECTORY / "etl.log"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    handlers=[
+        logging.FileHandler(LOG_FILE),
+        logging.StreamHandler(),
+    ],
+)
+
+logger = logging.getLogger("etl_pipeline")
+```
+
+This creates:
+
+```
+logs/
+    etl.log
+```
+
+Every run appends to that file.
+
+---
+
+# Step 3: Refactor `etl_pipeline.py`
+
+Open:
+
+```
+src/pipeline/etl_pipeline.py
+```
+
+At the top, add:
+
+```python
+from src.logging.logger import logger
+```
+
+---
+
+## Find
+
+Inside `run()` you'll probably have something similar to:
+
+```python
+dataframe = extractor.extract(source)
+```
+
+Replace it with:
+
+```python
+logger.info("Starting extraction")
+
+dataframe = extractor.extract(source)
+
+logger.info(
+    "Extracted %s records",
+    len(dataframe),
+)
+```
+
+---
+
+## Find
+
+```python
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system,
+)
+```
+
+Replace with:
+
+```python
+logger.info("Standardizing columns")
+
+dataframe = self.standardizer.standardize(
+    dataframe,
+    source_system,
+)
+```
+
+---
+
+## Find
+
+```python
+dataframe = self.cleaner.clean_gender(dataframe)
+```
+
+Replace with:
+
+```python
+logger.info("Cleaning gender values")
+
+dataframe = self.cleaner.clean_gender(dataframe)
+```
+
+---
+
+## Find
+
+```python
+dataframe = self.cleaner.clean_date_of_birth(dataframe)
+```
+
+Replace with:
+
+```python
+logger.info("Normalizing dates")
+
+dataframe = self.cleaner.clean_date_of_birth(dataframe)
+```
+
+---
+
+## Find
+
+```python
+validation_results = self.validator.validate(dataframe)
+```
+
+Replace with:
+
+```python
+logger.info("Running validation")
+
+validation_results = self.validator.validate(dataframe)
+```
+
+---
+
+## Find
+
+```python
+loader.load(dataframe)
+```
+
+Replace with:
+
+```python
+logger.info("Loading records")
+
+loader.load(dataframe)
+
+logger.info("Load completed")
+```
+
+---
+
+## At the beginning of `run()`
+
+Add:
+
+```python
+logger.info("=" * 60)
+logger.info("Starting ETL Pipeline")
+```
+
+---
+
+## At the end of `run()`
+
+Add:
+
+```python
+logger.info("Pipeline completed successfully")
+```
+
+---
+
+# Step 4: Handle Exceptions
+
+Find:
+
+```python
+with SessionLocal() as session:
+```
+
+Replace the entire block with:
+
+```python
+try:
+
+    with SessionLocal() as session:
+
+        loader = DataLoader(session)
+
+        logger.info("Loading records")
+
+        loader.load(dataframe)
+
+except Exception:
+
+    logger.exception("Pipeline execution failed")
+
+    raise
+```
+
+Why `logger.exception()`?
+
+Because it prints:
+
+- the error
+- the traceback
+- where it happened
+
+Very useful for debugging.
+
+---
+
+# Step 5: Test
+
+Run:
+
+```bash
+python main.py
+```
+
+Now look inside:
+
+```
+logs/
+    etl.log
+```
+
+You should see something similar to:
+
+```
+2026-07-25 14:05:12 INFO Starting ETL Pipeline
+2026-07-25 14:05:12 INFO Starting extraction
+2026-07-25 14:05:12 INFO Extracted 2 records
+2026-07-25 14:05:12 INFO Standardizing columns
+2026-07-25 14:05:12 INFO Cleaning gender values
+2026-07-25 14:05:12 INFO Normalizing dates
+2026-07-25 14:05:12 INFO Running validation
+2026-07-25 14:05:12 INFO Loading records
+2026-07-25 14:05:12 INFO Load completed
+2026-07-25 14:05:12 INFO Pipeline completed successfully
+```
+
+---
+
+# Why Logging Matters
+
+Suppose tomorrow the Ministry of Health sends a corrupted Excel file.
+
+Without logs:
+
+```
+Pipeline failed.
+```
+
+That's all you know.
+
+With logs:
+
+```
+Reading hospital_b/patients.xlsx
+Validation started
+ERROR:
+Missing required worksheet Patients
+```
+
+Now you know exactly where to look.
+
+---
+
+# One Improvement
+
+Our logs tell us what happened, but not how long each stage took.
+
+A production ETL engineer usually wants metrics like:
+
+```
+Extraction : 0.42 s
+Transformation : 1.16 s
+Validation : 0.08 s
+Loading : 0.65 s
+
+Total : 2.31 s
+```
+
+We'll build that next.
+
+---
+
+# Interview Question
+
+An interviewer asks:
+
+> "Why is logging important in ETL pipelines?"
+
+A strong answer:
+
+> "ETL jobs often run unattended through schedulers such as Airflow or cron. Structured logging provides visibility into each stage of the pipeline, making it easier to troubleshoot failures, measure processing progress, and audit pipeline executions without manually reproducing issues."
+
+---
+
+## Sprint 20 Preview
+
+The next sprint will introduce **execution metrics and ETL job history**, which is a feature you'll find in tools like Airflow, Informatica, Talend, and Azure Data Factory.
+
+We'll record:
+
+- Job ID.
+- Start time.
+- End time.
+- Duration.
+- Source file.
+- Number of extracted records.
+- Number of loaded records.
+- Number of failed records.
+- Job status (SUCCESS or FAILED).
+
+This will make your project look much closer to a production ETL system used in healthcare and enterprise environments.
+
+---
+
+<details>
+    <summary><b>Refactoring Logs Report</b></summary>
+
+This is excellent. I'm glad you shared your implementation before moving forward because there are a few things I would change. These aren't just style preferences. They're the kinds of improvements a senior engineer would suggest during a code review.
+
+Overall, I'd rate your current implementation as:
+
+- Architecture: 8.5/10
+- Readability: 9/10
+- Separation of concerns: 8.5/10
+- Production readiness: 7.5/10
+
+Let's review it together.
+
+---
+
+# Issue 1: This is the biggest issue
+
+You currently have this:
+
+```python
+class ETLPipeline:
+    ...
+
+    logger.info("=" * 60)
+    logger.info("Starting ETL Pipeline")
+```
+
+and at the bottom:
+
+```python
+logger.info("Pipeline completed successfully")
+```
+
+These lines are inside the class body, not inside a method.
+
+That means they execute as soon as Python imports the module.
+
+That's exactly why your output begins with:
+
+```text
+2026-07-25 11:20:01 | INFO | ============================================================
+2026-07-25 11:20:01 | INFO | Starting ETL Pipeline
+2026-07-25 11:20:01 | INFO | Pipeline completed successfully
+```
+
+before extraction even starts.
+
+The pipeline hasn't run yet.
+
+Python is simply executing the class definition.
+
+This is a common mistake when learning Python.
+
+---
+
+## Fix
+
+Remove these completely from the class body.
+
+```python
+logger.info("=" * 60)
+logger.info("Starting ETL Pipeline")
+```
+
+Remove this too:
+
+```python
+logger.info("Pipeline completed successfully")
+```
+
+---
+
+Inside `run()` place them here:
+
+```python
+def run(self, source: Path, source_system: str):
+
+    logger.info("=" * 60)
+    logger.info("Starting ETL Pipeline")
+
+    ...
+```
+
+Then at the very end:
+
+```python
+logger.info("Pipeline completed successfully")
+
+return dataframe
+```
+
+Now they'll execute only when the pipeline runs.
+
+---
+
+# Issue 2: The `try` block is too small
+
+Currently:
+
+```python
+try:
+    with SessionLocal() as session:
+        ...
+except Exception:
+```
+
+This only catches database errors.
+
+Suppose tomorrow this fails:
+
+```python
+extractor.extract(source)
+```
+
+The exception won't be logged.
+
+Or:
+
+```python
+self.cleaner.clean_gender(...)
+```
+
+fails.
+
+Again, no logging.
+
+A production ETL job should log failures from every stage.
+
+---
+
+## Better approach
+
+Wrap the entire pipeline.
+
+```python
+def run(...):
+
+    logger.info("=" * 60)
+    logger.info("Starting ETL Pipeline")
+
+    try:
+
+        ...
+
+        with SessionLocal() as session:
+
+            loader = DataLoader(session)
+
+            loader.load(dataframe)
+
+        logger.info("Pipeline completed successfully")
+
+        return dataframe
+
+    except Exception:
+
+        logger.exception("Pipeline execution failed")
+
+        raise
+```
+
+This way every failure is captured.
+
+---
+
+# Issue 3: Validation Report uses `print()`
+
+Right now:
+
+```python
+ValidationReport.print(validation_results)
+```
+
+prints directly.
+
+Example:
+
+```text
+Validation Report
+...
+```
+
+But it never goes into your log file.
+
+Imagine the ETL runs on a server.
+
+Nobody is watching the console.
+
+The validation report disappears forever.
+
+---
+
+I'd change `ValidationReport`.
+
+Instead of:
+
+```python
+print(...)
+```
+
+I'd inject the logger.
+
+Example:
+
+```python
+logger.info("Validation Report")
+
+for rule, count in results.items():
+    logger.info("%s: %s", rule, count)
+```
+
+Now both terminal and log file contain the report.
+
+No duplicated code.
+
+---
+
+# Issue 4: `print(profile)`
+
+Same issue.
+
+Today:
+
+```python
+print(profile)
+```
+
+Instead:
+
+```python
+logger.info("Dataset Profile: %s", profile)
+```
+
+Now profiling becomes part of the ETL history.
+
+---
+
+# Issue 5: Preview shouldn't live inside the pipeline
+
+Currently your output ends with
+
+```text
+Preview:
+...
+```
+
+That's okay while learning.
+
+But imagine processing:
+
+5 million records.
+
+Should the ETL pipeline print a preview?
+
+No.
+
+The pipeline's job is:
+
+```text
+Extract
+
+Transform
+
+Validate
+
+Load
+```
+
+Displaying data is a UI concern.
+
+I'd move this to `main.py`.
+
+For example:
+
+```python
+pipeline = ETLPipeline()
+
+dataframe = pipeline.run(...)
+
+print("\nPreview:")
+
+print(dataframe.head())
+```
+
+Now the pipeline is reusable.
+
+---
+
+# Issue 6: Logging level
+
+Everything currently uses:
+
+```python
+logger.info(...)
+```
+
+Eventually we'll introduce:
+
+```python
+logger.debug(...)
+logger.info(...)
+logger.warning(...)
+logger.error(...)
+```
+
+For example:
+
+Successful extraction:
+
+```python
+logger.info(...)
+```
+
+Missing values detected:
+
+```python
+logger.warning(...)
+```
+
+Database disconnected:
+
+```python
+logger.error(...)
+```
+
+Exception:
+
+```python
+logger.exception(...)
+```
+
+That gives operations teams much more useful information.
+
+---
+
+# Issue 7: Hardcoded Success
+
+Right now:
+
+```python
+logger.info("Pipeline completed successfully")
+```
+
+doesn't tell us anything useful.
+
+I'd prefer:
+
+```python
+logger.info(
+    "Pipeline completed successfully. Loaded %s records.",
+    len(dataframe),
+)
+```
+
+Even better:
+
+```python
+logger.info(
+    "Pipeline completed successfully. Extracted=%s Loaded=%s",
+    extracted_records,
+    loaded_records,
+)
+```
+
+We'll build this in the next sprint.
+
+---
+
+# Overall Architecture
+
+I would aim for something like this:
+
+```text
+run()
+
+│
+├── logger.info(Start)
+│
+├── try
+│     │
+│     ├── extract()
+│     ├── profile()
+│     ├── standardize()
+│     ├── clean()
+│     ├── validate()
+│     ├── with SessionLocal()
+│     │      └── load()
+│     │
+│     └── logger.info(Success)
+│
+└── except
+      └── logger.exception(...)
+```
+
+This keeps the control flow very clear.
+
+---
+
+# One More Suggestion
+
+Before we implement execution timing, I'd like to make one small architectural improvement that will pay off throughout the rest of the project.
+
+Right now, `run()` performs every ETL stage inline:
+
+```python
+extract
+profile
+standardize
+clean
+validate
+load
+```
+
+As we add metrics, retry logic, notifications, and scheduling hooks, `run()` will become very long.
+
+I'd refactor it into small private methods:
+
+```python
+_extract()
+_transform()
+_validate()
+_load()
+```
+
+Then `run()` becomes a high-level orchestration method:
+
+```python
+def run(self, source: Path, source_system: str):
+    logger.info("=" * 60)
+    logger.info("Starting ETL Pipeline")
+
+    try:
+        dataframe = self._extract(source)
+        dataframe = self._transform(dataframe, source_system)
+        self._validate(dataframe)
+        self._load(dataframe)
+
+        logger.info("Pipeline completed successfully")
+
+        return dataframe
+
+    except Exception:
+        logger.exception("Pipeline execution failed")
+        raise
+```
+
+This isn't about making the code shorter. It's about making each method responsible for one stage of the pipeline. When we add timing metrics in the next sprint, measuring the duration of each stage becomes straightforward, and each method is much easier to test independently. This is a pattern you'll see in many production ETL frameworks.
+
+---
+
+<details>
+    <summary><b>Follow up</b></summary>
+
+This is much better. I'd say you've gone from **7.5/10** to about **9.2/10** in terms of architecture. The responsibilities are becoming much clearer, and it's starting to resemble the structure of a real ETL application.
+
+There are still a few improvements I'd make before we continue.
+
+---
+
+# ✅ 1. `ValidationReport.print()` works, but I'd rename it
+
+Current:
+
+```python
+class ValidationReport:
+    @staticmethod
+    def print(results: dict) -> None:
+        logger.info("Validation Report")
+        for rule, count in results.items():
+            logger.info("%s: %s", rule, count)
+```
+
+The implementation is fine.
+
+The method name is what I'd change.
+
+The method no longer prints anything.
+
+It logs.
+
+So instead of:
+
+```python
+ValidationReport.print(validation_results)
+```
+
+I'd prefer:
+
+```python
+ValidationReport.log(validation_results)
+```
+
+or even
+
+```python
+ValidationReport.write(validation_results)
+```
+
+I would choose:
+
+```python
+class ValidationReport:
+
+    @staticmethod
+    def log(results: dict) -> None:
+        ...
+```
+
+Then:
+
+```python
+ValidationReport.log(validation_results)
+```
+
+Method names should describe what they do.
+
+---
+
+# ✅ 2. Excellent improvement
+
+This:
+
+```python
+logger.info("Dataset Profile: %s", profile)
+```
+
+is much better than
+
+```python
+print(profile)
+```
+
+Exactly the kind of change I'd expect during a code review.
+
+---
+
+# ⚠️ 3. One thing I would move
+
+Currently:
+
+```python
+extractor = ExtractorFactory.create(source)
+
+logger.info("Starting extraction")
+
+dataframe = extractor.extract(source)
+```
+
+I'd reverse the first two statements.
+
+```python
+logger.info("Starting extraction")
+
+extractor = ExtractorFactory.create(source)
+
+dataframe = extractor.extract(source)
+```
+
+Why?
+
+Because the log now truly marks the beginning of the extraction stage.
+
+It's a tiny improvement, but it makes the logs easier to follow.
+
+---
+
+# ⚠️ 4. "Load completed"
+
+Right now you have:
+
+```python
+logger.info("Loading records")
+
+loader.load(dataframe)
+
+logger.info("Load completed")
+```
+
+I'd make it slightly richer.
+
+```python
+logger.info(
+    "Loaded %s records into PostgreSQL.",
+    len(dataframe),
+)
+```
+
+Now the logs become
+
+```text
+Loaded 250 records into PostgreSQL.
+```
+
+instead of
+
+```text
+Load completed.
+```
+
+Much more informative.
+
+---
+
+# ⚠️ 5. This message
+
+```python
+logger.info(
+    "Pipeline completed successfully. Loaded %s records.",
+    len(dataframe),
+)
+```
+
+I like it.
+
+Later we'll replace it with
+
+```text
+Pipeline completed successfully.
+
+Extracted: 250
+
+Loaded: 248
+
+Rejected: 2
+
+Duration: 2.17 s
+```
+
+but for now this is perfectly fine.
+
+---
+
+# ⚠️ 6. `main.py`
+
+Current:
+
+```python
+print("\nPreview:")
+print(dataframe.head())
+```
+
+This is okay while learning.
+
+I'd make one tiny improvement.
+
+```python
+if dataframe is not None:
+    print("\nPreview:")
+    print(dataframe.head())
+```
+
+Why?
+
+Imagine later we decide:
+
+```python
+except Exception:
+
+    logger.exception(...)
+
+    return None
+```
+
+`main.py` won't crash trying to call
+
+```python
+None.head()
+```
+
+It's a defensive programming habit.
+
+---
+
+# ⭐ 7. The biggest improvement I'd make
+
+This one is more architectural.
+
+Currently:
+
+```python
+ValidationReport.log(validation_results)
+
+with SessionLocal() as session:
+
+    loader.load(dataframe)
+```
+
+Think about this.
+
+Suppose validation finds
+
+```text
+invalid_dates: 25
+```
+
+Should we still load those records?
+
+Right now...
+
+Yes.
+
+That's not what production ETL normally does.
+
+A production pipeline usually decides
+
+```text
+Validation
+
+↓
+
+Valid rows
+
+↓
+
+Load
+```
+
+and
+
+```text
+Validation
+
+↓
+
+Invalid rows
+
+↓
+
+Rejected records
+```
+
+Notice something.
+
+Our validator currently returns only counts.
+
+It doesn't identify which rows are invalid.
+
+So even if we wanted to reject bad records...
+
+we can't.
+
+That's why I think our next architectural improvement shouldn't be timing.
+
+It should be improving the validation layer.
+
+Instead of
+
+```python
+{
+    "invalid_dates": 2,
+    ...
+}
+```
+
+I'd like it eventually to return something like
+
+```python
+ValidationResult(
+
+    valid_data=dataframe1,
+
+    invalid_data=dataframe2,
+
+    report={...}
+
+)
+```
+
+Then
+
+```python
+loader.load(result.valid_data)
+```
+
+This is exactly how enterprise ETL tools work.
+
+---
+
+# ⭐ My Only Requested Change Before We Continue
+
+There is only one thing I'd ask you to change before the next sprint.
+
+Rename this:
+
+```python
+ValidationReport.print(...)
+```
+
+to
+
+```python
+ValidationReport.log(...)
+```
+
+It better reflects what the method does, and it's the kind of naming improvement that keeps a codebase consistent as it grows.
+
+---
+
+## My Assessment
+
+At this point, if you showed me this repository during an interview, I'd say:
+
+> "This candidate understands ETL architecture. The project is modular, responsibilities are separated, the code uses SQLAlchemy correctly, logging is integrated, validation is isolated, and the pipeline is becoming production-oriented."
+
+That's already well above the level of most beginner ETL portfolio projects, which often consist of a single Python script with a few Pandas operations. The remaining work is less about fixing the architecture and more about adding production features like metrics, rejected-record handling, scheduling, configuration management, and observability. Those are the features that will make this repository stand out on your résumé.
+
+</details>
+
+</details>
+
+</details>
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-20</b></summary>
+
+Perfect. At this point, I'd like us to shift our mindset.
+
+Until now, we've been building an ETL pipeline.
+
+From this sprint onward, we're going to start building a **production ETL platform**.
+
+The difference is significant.
+
+A beginner ETL project answers:
+
+> "Can I move data?"
+
+A production ETL project answers:
+
+> "Can I operate this pipeline every day for the next five years?"
+
+Those are very different problems.
+
+---
+
+# Roadmap From Here
+
+Here's the order I'd follow from now on.
+
+| Sprint | Feature                                  | Importance               |
+| ------ | ---------------------------------------- | ------------------------ |
+| ✅ 20  | Refactor ETLPipeline into private stages | High                     |
+| ✅ 21  | Execution timing and metrics             | High                     |
+| ✅ 22  | ETL Run History table                    | High                     |
+| ✅ 23  | Reject invalid records (Quarantine)      | Very High                |
+| ✅ 24  | Configuration-driven pipelines           | Very High                |
+| ✅ 25  | Airflow DAG                              | Essential                |
+| ✅ 26  | REST API extraction                      | Essential                |
+| ✅ 27  | Incremental API synchronization          | Essential                |
+| ✅ 28  | Docker Compose                           | Essential                |
+| ✅ 29  | Health checks and monitoring             | Excellent resume feature |
+
+Notice something.
+
+We're no longer adding random features.
+
+Every sprint corresponds directly to something from the job description you shared.
+
+---
+
+# Sprint 20: Refactor ETLPipeline
+
+This sprint won't add any new functionality.
+
+Instead, we're going to improve the architecture.
+
+Right now your `run()` method is doing everything:
+
+```python
+extract
+
+profile
+
+standardize
+
+clean
+
+validate
+
+load
+```
+
+Today it's around 40 lines.
+
+By Sprint 29 it would be well over 150 lines.
+
+That becomes difficult to maintain.
+
+A senior engineer would probably request a refactor before adding more features.
+
+---
+
+# Target Architecture
+
+Instead of this:
+
+```text
+run()
+
+↓
+
+Everything
+```
+
+We'll have:
+
+```text
+run()
+
+│
+
+├── _extract()
+
+├── _profile()
+
+├── _transform()
+
+├── _validate()
+
+└── _load()
+```
+
+Each stage has one responsibility.
+
+---
+
+# Step 1: Refactor Extraction
+
+## File to modify
+
+```
+src/pipeline/etl_pipeline.py
+```
+
+---
+
+### Create this new private method
+
+Place it **below `__init__()`** and **above `run()`**.
+
+```python
+def _extract(self, source: Path):
+    """Extract data from the provided source."""
+
+    logger.info("Starting extraction")
+
+    extractor = ExtractorFactory.create(source)
+
+    dataframe = extractor.extract(source)
+
+    logger.info(
+        "Extracted %s records",
+        len(dataframe),
+    )
+
+    return dataframe
+```
+
+---
+
+## Update `run()`
+
+Find:
+
+```python
+extractor = ExtractorFactory.create(source)
+
+logger.info("Starting extraction")
+
+dataframe = extractor.extract(source)
+
+logger.info(
+    "Extracted %s records",
+    len(dataframe),
+)
+```
+
+Replace the whole block with:
+
+```python
+dataframe = self._extract(source)
+```
+
+---
+
+# Step 2: Refactor Profiling
+
+Create another private method immediately below `_extract()`.
+
+```python
+def _profile(self, dataframe):
+    """Generate dataset profile."""
+
+    profile = self.profiler.profile(dataframe)
+
+    logger.info(
+        "Dataset Profile: %s",
+        profile,
+    )
+
+    return profile
+```
+
+---
+
+Update `run()`.
+
+Replace:
+
+```python
+profile = self.profiler.profile(dataframe)
+
+logger.info(
+    "Dataset Profile: %s",
+    profile,
+)
+```
+
+with
+
+```python
+self._profile(dataframe)
+```
+
+Notice something.
+
+We don't need the profile afterwards.
+
+There's no reason to store it.
+
+---
+
+# Step 3: Refactor Transformation
+
+Create another private method.
+
+```python
+def _transform(
+    self,
+    dataframe,
+    source_system: str,
+):
+    """Apply transformation rules."""
+
+    logger.info("Standardizing columns")
+
+    dataframe = self.standardizer.standardize(
+        dataframe,
+        source_system=source_system,
+    )
+
+    logger.info("Cleaning gender values")
+
+    dataframe = self.cleaner.clean_gender(
+        dataframe,
+    )
+
+    logger.info("Normalizing dates")
+
+    dataframe = self.cleaner.clean_date_of_birth(
+        dataframe,
+    )
+
+    return dataframe
+```
+
+---
+
+Update `run()`.
+
+Replace all transformation code with:
+
+```python
+dataframe = self._transform(
+    dataframe,
+    source_system,
+)
+```
+
+---
+
+# Step 4: Refactor Validation
+
+Create:
+
+```python
+def _validate(self, dataframe):
+    """Validate transformed data."""
+
+    logger.info("Running validation")
+
+    results = self.validator.validate(dataframe)
+
+    ValidationReport.log(results)
+
+    return results
+```
+
+---
+
+Update `run()`.
+
+Replace:
+
+```python
+logger.info("Running validation")
+
+validation_results = self.validator.validate(
+    dataframe,
+)
+
+ValidationReport.log(validation_results)
+```
+
+with
+
+```python
+self._validate(dataframe)
+```
+
+---
+
+# Step 5: Refactor Loading
+
+Create:
+
+```python
+def _load(self, dataframe):
+    """Load validated data into PostgreSQL."""
+
+    with SessionLocal() as session:
+
+        loader = DataLoader(session)
+
+        logger.info("Loading records")
+
+        loader.load(dataframe)
+
+        logger.info(
+            "Loaded %s records into PostgreSQL.",
+            len(dataframe),
+        )
+```
+
+---
+
+Update `run()`.
+
+Replace
+
+```python
+with SessionLocal() as session:
+    ...
+```
+
+with
+
+```python
+self._load(dataframe)
+```
+
+---
+
+# Your `run()` Method
+
+After the refactor, `run()` should be reduced to roughly this:
+
+```python
+def run(
+    self,
+    source: Path,
+    source_system: str,
+):
+    logger.info("=" * 60)
+    logger.info("Starting ETL Pipeline")
+
+    try:
+        dataframe = self._extract(source)
+
+        self._profile(dataframe)
+
+        dataframe = self._transform(
+            dataframe,
+            source_system,
+        )
+
+        self._validate(dataframe)
+
+        self._load(dataframe)
+
+        logger.info(
+            "Pipeline completed successfully. Loaded %s records.",
+            len(dataframe),
+        )
+
+        return dataframe
+
+    except Exception:
+        logger.exception("Pipeline execution failed")
+        raise
+```
+
+Look how easy it is to read.
+
+Even without knowing the implementation details, you understand the workflow immediately.
+
+That's one of the goals of clean architecture.
+
+---
+
+# Test
+
+Run:
+
+```bash
+python main.py
+```
+
+You should get the exact same output as before.
+
+A good refactor changes the structure of the code, not its behavior.
+
+---
+
+# Interview Corner
+
+An interviewer asks:
+
+> "Why did you split the ETL pipeline into private methods instead of keeping everything in `run()`?"
+
+A strong answer would be:
+
+> "Each ETL stage has a single responsibility. Splitting the workflow into private methods improves readability, makes each stage easier to test in isolation, and simplifies future enhancements such as timing metrics, retries, and monitoring without making the orchestration method difficult to maintain."
+
+---
+
+## 🚀 Preview of Sprint 21
+
+Now comes one of my favorite improvements.
+
+We'll build a lightweight execution timer that measures every stage of the pipeline:
+
+```text
+============================================================
+ETL Execution Summary
+
+Extraction      : 0.023 s
+Profiling       : 0.005 s
+Transformation  : 0.014 s
+Validation      : 0.003 s
+Loading         : 0.041 s
+------------------------------------------------------------
+Total           : 0.086 s
+============================================================
+```
+
+We won't sprinkle `time.time()` calls throughout the code. Instead, we'll design a reusable timing utility that can be applied to any ETL stage. It's a cleaner approach, easier to extend, and much closer to how production engineering teams instrument their pipelines.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-21</b></summary>
+
+Excellent. This is one of the sprints I'm most excited about because it introduces something you'll find in almost every mature ETL platform.
+
+So far, our logs tell us:
+
+```text
+Starting extraction...
+Extracted 2 records...
+Loading records...
+Loaded 2 records...
+```
+
+That's useful.
+
+But if someone asks:
+
+> "Why did yesterday's ETL job take 12 minutes instead of the usual 3?"
+
+We can't answer.
+
+Today we're fixing that.
+
+---
+
+# Sprint 21: Execution Metrics & Stage Timing
+
+## Business Requirement
+
+As a data engineer, I need to measure how long every ETL stage takes so I can identify performance bottlenecks and monitor pipeline health over time.
+
+---
+
+# What We'll Build
+
+Instead of this:
+
+```text
+Starting extraction...
+```
+
+We'll have:
+
+```text
+Extraction completed in 0.018 s
+```
+
+At the end of the run:
+
+```text
+============================================================
+ETL EXECUTION SUMMARY
+============================================================
+
+Extraction      : 0.018 s
+Profiling       : 0.004 s
+Transformation  : 0.013 s
+Validation      : 0.002 s
+Loading         : 0.031 s
+
+------------------------------------------------------------
+
+Total           : 0.068 s
+
+============================================================
+```
+
+This is much closer to Airflow task metrics.
+
+---
+
+# First Question
+
+Most tutorials would do this:
+
+```python
+start = time.time()
+
+...
+
+elapsed = time.time() - start
+```
+
+Then repeat it five times.
+
+I don't like that.
+
+We'll build something reusable.
+
+---
+
+# New Project Structure
+
+Create a new package.
+
+```text
+src/
+    monitoring/
+        __init__.py
+        timer.py
+```
+
+Why `monitoring`?
+
+Because later it will contain:
+
+- timers
+- metrics
+- health checks
+- execution summaries
+
+---
+
+# Step 1: Create `timer.py`
+
+Create:
+
+```text
+src/monitoring/timer.py
+```
+
+Add:
+
+```python
+from time import perf_counter
+
+
+class StageTimer:
+    """Measures execution time for ETL stages."""
+
+    def __init__(self):
+        self._timings: dict[str, float] = {}
+
+    def measure(self, stage_name: str, operation):
+        """
+        Execute an operation and record its execution time.
+
+        Args:
+            stage_name: Name of the ETL stage.
+            operation: Callable representing the stage.
+
+        Returns:
+            Whatever the callable returns.
+        """
+
+        start = perf_counter()
+
+        result = operation()
+
+        elapsed = perf_counter() - start
+
+        self._timings[stage_name] = elapsed
+
+        return result
+
+    @property
+    def timings(self):
+        return self._timings
+```
+
+---
+
+# Why `perf_counter()`?
+
+Python offers several clocks.
+
+Many beginners use:
+
+```python
+time.time()
+```
+
+We don't.
+
+`perf_counter()` is designed specifically for measuring elapsed time.
+
+It has higher precision and isn't affected by system clock adjustments.
+
+If an interviewer asks:
+
+> "Why not `time.time()`?"
+
+You now have the answer.
+
+---
+
+# Step 2: Register the Timer
+
+Open:
+
+```text
+src/pipeline/etl_pipeline.py
+```
+
+---
+
+### Add the import
+
+```python
+from src.monitoring.timer import StageTimer
+```
+
+---
+
+### Update `__init__`
+
+Find:
+
+```python
+def __init__(self):
+    ...
+```
+
+Replace it with:
+
+```python
+def __init__(self):
+    self.profiler = DataProfiler()
+    self.standardizer = DataStandardizer()
+    self.cleaner = DataCleaner()
+    self.validator = DataValidator()
+
+    self.timer = StageTimer()
+```
+
+Now every pipeline owns a timer.
+
+---
+
+# Step 3: Time the Extraction Stage
+
+Find:
+
+```python
+dataframe = self._extract(source)
+```
+
+Replace with:
+
+```python
+dataframe = self.timer.measure(
+    "Extraction",
+    lambda: self._extract(source),
+)
+```
+
+Let's understand this.
+
+We're not passing the result of `_extract()`.
+
+We're passing the function itself.
+
+The timer executes it and measures how long it takes.
+
+---
+
+# Step 4: Time Profiling
+
+Replace:
+
+```python
+self._profile(dataframe)
+```
+
+with:
+
+```python
+self.timer.measure(
+    "Profiling",
+    lambda: self._profile(dataframe),
+)
+```
+
+---
+
+# Step 5: Time Transformation
+
+Replace:
+
+```python
+dataframe = self._transform(
+    dataframe,
+    source_system,
+)
+```
+
+with:
+
+```python
+dataframe = self.timer.measure(
+    "Transformation",
+    lambda: self._transform(
+        dataframe,
+        source_system,
+    ),
+)
+```
+
+---
+
+# Step 6: Time Validation
+
+Replace:
+
+```python
+self._validate(dataframe)
+```
+
+with:
+
+```python
+self.timer.measure(
+    "Validation",
+    lambda: self._validate(dataframe),
+)
+```
+
+---
+
+# Step 7: Time Loading
+
+Replace:
+
+```python
+self._load(dataframe)
+```
+
+with:
+
+```python
+self.timer.measure(
+    "Loading",
+    lambda: self._load(dataframe),
+)
+```
+
+At this point, every stage is timed automatically.
+
+---
+
+# Step 8: Create an Execution Summary
+
+Back in:
+
+```text
+src/monitoring/timer.py
+```
+
+Add this method.
+
+```python
+def summary(self) -> str:
+    """Return a formatted execution summary."""
+
+    total = sum(self._timings.values())
+
+    lines = [
+        "=" * 60,
+        "ETL EXECUTION SUMMARY",
+        "=" * 60,
+        "",
+    ]
+
+    for stage, duration in self._timings.items():
+        lines.append(
+            f"{stage:<18}: {duration:.3f} s"
+        )
+
+    lines.extend(
+        [
+            "",
+            "-" * 60,
+            f"{'Total':<18}: {total:.3f} s",
+            "=" * 60,
+        ]
+    )
+
+    return "\n".join(lines)
+```
+
+Notice the formatting.
+
+The columns line up nicely regardless of stage name length.
+
+---
+
+# Step 9: Log the Summary
+
+Back in `etl_pipeline.py`.
+
+Find:
+
+```python
+logger.info(
+    "Pipeline completed successfully. Loaded %s records.",
+    len(dataframe),
+)
+```
+
+Immediately after it, add:
+
+```python
+logger.info("\n%s", self.timer.summary())
+```
+
+Now every execution ends with a performance report.
+
+---
+
+# Step 10: Test
+
+Run:
+
+```bash
+python main.py
+```
+
+Expected output:
+
+```text
+============================================================
+ETL EXECUTION SUMMARY
+============================================================
+
+Extraction       : 0.020 s
+Profiling        : 0.003 s
+Transformation   : 0.009 s
+Validation       : 0.002 s
+Loading          : 0.027 s
+
+------------------------------------------------------------
+Total            : 0.061 s
+============================================================
+```
+
+Your numbers will differ.
+
+That's expected.
+
+---
+
+# Why This Design?
+
+Many beginners would write:
+
+```python
+start = perf_counter()
+
+self._extract(...)
+
+logger.info(...)
+```
+
+inside every stage.
+
+That spreads timing logic throughout the codebase.
+
+Instead, we centralized it.
+
+The timer knows how to measure.
+
+The pipeline knows what to execute.
+
+Each class has one responsibility.
+
+That's clean architecture.
+
+---
+
+# One Improvement I'd Make
+
+Right now, we're using `lambda` repeatedly:
+
+```python
+lambda: self._extract(source)
+```
+
+Five times.
+
+It's clean enough for now.
+
+Later, we'll replace this with a context manager so the code becomes even more readable:
+
+```python
+with self.timer.track("Extraction"):
+    dataframe = self._extract(source)
+```
+
+This is the style you'll often see in production Python code.
+
+We'll introduce that refactor after we've built ETL job history, because it will integrate naturally with our monitoring features.
+
+---
+
+# Interview Corner
+
+Question:
+
+> "Why did you create a reusable timer instead of measuring each stage individually?"
+
+A strong answer:
+
+> "I wanted timing to be a reusable concern rather than embedding measurement logic inside every ETL stage. Encapsulating it in a dedicated monitoring component keeps the pipeline focused on orchestration, makes the timing logic consistent across stages, and allows future extensions such as exporting metrics or integrating with monitoring tools without changing the pipeline itself."
+
+---
+
+## 🚀 What Comes Next
+
+The execution summary is useful while you're watching the terminal.
+
+But what happens after the process exits?
+
+The information is gone.
+
+The next sprint will solve that by creating an **ETL run history** in PostgreSQL. Every execution will persist metadata such as:
+
+- Run ID.
+- Start time.
+- End time.
+- Duration.
+- Status.
+- Source system.
+- Source file.
+- Extracted record count.
+- Loaded record count.
+- Error message, if any.
+
+That feature closely matches what enterprise schedulers and data integration platforms maintain for auditing, troubleshooting, and operational reporting.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-22</b></summary>
+
+Excellent. We're now entering what I consider the point where this project starts looking like something a professional data engineering team would build.
+
+Up until now, our pipeline processes data correctly. The problem is that once it finishes, we lose almost all operational information.
+
+Think about a real Ministry of Health environment.
+
+Every night at 2:00 AM, an ETL pipeline runs.
+
+One morning someone asks:
+
+> "Did last night's ETL succeed?"
+
+Or:
+
+> "Which hospital file failed?"
+
+Or:
+
+> "How many patient records were loaded yesterday?"
+
+Right now, we can't answer any of those questions.
+
+Production ETL systems don't just move data.
+
+They record every execution.
+
+Today we're going to build exactly that.
+
+---
+
+# Sprint 22: ETL Run History
+
+## Business Requirement
+
+> Every ETL execution should create a permanent execution record so engineers can audit, monitor, and troubleshoot pipeline runs.
+
+---
+
+# What We'll Build
+
+Every pipeline execution inserts one row into PostgreSQL.
+
+Example:
+
+| id  | status  | source_system | extracted | loaded | duration_seconds |
+| --- | ------- | ------------- | --------- | ------ | ---------------- |
+| 1   | SUCCESS | hospital_a    | 2         | 2      | 0.083            |
+| 2   | SUCCESS | hospital_b    | 325       | 325    | 1.462            |
+| 3   | FAILED  | hospital_c    | 280       | 0      | 0.593            |
+
+Later we'll expose this through an API and even visualize it.
+
+---
+
+# New Architecture
+
+We'll create a dedicated model for ETL runs.
+
+```text
+src/
+│
+├── database/
+│      models.py
+│
+├── monitoring/
+│      timer.py
+│      run_tracker.py
+│
+└── pipeline/
+       etl_pipeline.py
+```
+
+Notice something.
+
+The pipeline still doesn't know how the database stores ETL runs.
+
+That's intentional.
+
+---
+
+# Step 1: Add the ETLRun Model
+
+## File to modify
+
+```
+src/database/models.py
+```
+
+---
+
+## Add these imports
+
+Find:
+
+```python
+from datetime import date
+```
+
+Replace with:
+
+```python
+from datetime import date, datetime
+```
+
+---
+
+Find:
+
+```python
+from sqlalchemy import Date, Integer, String
+```
+
+Replace with:
+
+```python
+from sqlalchemy import Date, DateTime, Float, Integer, String
+```
+
+---
+
+## Add this class
+
+Place it **below the `Patient` model**.
+
+```python
+class ETLRun(Base):
+    __tablename__ = "etl_runs"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    source_system: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    source_file: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+    )
+
+    extracted_records: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    loaded_records: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    duration_seconds: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+    )
+
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    error_message: Mapped[str | None] = mapped_column(
+        String,
+        nullable=True,
+    )
+```
+
+---
+
+Run:
+
+```bash
+python main.py
+```
+
+Your `create_database()` should automatically create:
+
+```
+etl_runs
+```
+
+Verify:
+
+```sql
+SELECT * FROM etl_runs;
+```
+
+It should be empty.
+
+---
+
+# Step 2: Create Run Tracker
+
+Create:
+
+```
+src/monitoring/run_tracker.py
+```
+
+Add:
+
+```python
+from datetime import datetime
+
+from src.database.models import ETLRun
+
+
+class ETLRunTracker:
+    """Builds ETL execution records."""
+
+    def __init__(self):
+        self.started_at = datetime.utcnow()
+
+    def build(
+        self,
+        source_system: str,
+        source_file: str,
+        extracted: int,
+        loaded: int,
+        duration: float,
+        status: str,
+        error_message: str | None = None,
+    ) -> ETLRun:
+        return ETLRun(
+            source_system=source_system,
+            source_file=source_file,
+            status=status,
+            extracted_records=extracted,
+            loaded_records=loaded,
+            duration_seconds=duration,
+            started_at=self.started_at,
+            completed_at=datetime.utcnow(),
+            error_message=error_message,
+        )
+```
+
+Notice that this class doesn't save anything.
+
+It only builds the model.
+
+That's another application of the Single Responsibility Principle.
+
+---
+
+# Step 3: Create Repository
+
+Create:
+
+```
+src/load/run_repository.py
+```
+
+Add:
+
+```python
+from sqlalchemy.orm import Session
+
+from src.database.models import ETLRun
+
+
+class ETLRunRepository:
+    """Persists ETL execution history."""
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def save(self, run: ETLRun) -> None:
+        self.session.add(run)
+        self.session.commit()
+```
+
+---
+
+# Step 4: Update StageTimer
+
+Open:
+
+```
+src/monitoring/timer.py
+```
+
+Add:
+
+```python
+@property
+def total_time(self) -> float:
+    return sum(self._timings.values())
+```
+
+We'll reuse this everywhere.
+
+---
+
+# Step 5: Register the Tracker
+
+Modify `ETLPipeline.__init__()`.
+
+Find:
+
+```python
+self.timer = StageTimer()
+```
+
+Immediately below it add:
+
+```python
+from src.monitoring.run_tracker import ETLRunTracker
+```
+
+at the top of the file, then:
+
+```python
+self.run_tracker = ETLRunTracker()
+```
+
+---
+
+# Step 6: Save Successful Runs
+
+In `etl_pipeline.py`, inside the `try` block, after:
+
+```python
+self._load(dataframe)
+```
+
+add:
+
+```python
+with SessionLocal() as session:
+
+    from src.load.run_repository import ETLRunRepository
+
+    repository = ETLRunRepository(session)
+
+    run = self.run_tracker.build(
+        source_system=source_system,
+        source_file=str(source),
+        extracted=len(dataframe),
+        loaded=len(dataframe),
+        duration=self.timer.total_time,
+        status="SUCCESS",
+    )
+
+    repository.save(run)
+```
+
+---
+
+# Step 7: Save Failed Runs
+
+Inside:
+
+```python
+except Exception as error:
+```
+
+replace the current block with:
+
+```python
+except Exception as error:
+
+    logger.exception("Pipeline execution failed")
+
+    with SessionLocal() as session:
+
+        from src.load.run_repository import ETLRunRepository
+
+        repository = ETLRunRepository(session)
+
+        run = self.run_tracker.build(
+            source_system=source_system,
+            source_file=str(source),
+            extracted=0,
+            loaded=0,
+            duration=self.timer.total_time,
+            status="FAILED",
+            error_message=str(error),
+        )
+
+        repository.save(run)
+
+    raise
+```
+
+Now every execution leaves a trace.
+
+---
+
+# Test
+
+Run:
+
+```bash
+python main.py
+```
+
+Then:
+
+```sql
+SELECT
+    id,
+    status,
+    source_system,
+    extracted_records,
+    loaded_records,
+    duration_seconds
+FROM etl_runs
+ORDER BY id DESC;
+```
+
+Example:
+
+| id  | status  | source_system | extracted_records | loaded_records | duration_seconds |
+| --- | ------- | ------------- | ----------------- | -------------- | ---------------- |
+| 1   | SUCCESS | hospital_a    | 2                 | 2              | 0.081            |
+
+Now intentionally break a CSV file and run again.
+
+You should see:
+
+| status | error_message     |
+| ------ | ----------------- |
+| FAILED | File not found... |
+
+That's incredibly valuable in production.
+
+---
+
+# One Refactor I'd Make
+
+You've probably noticed something awkward.
+
+We're opening a **second database session** just to save the ETL run.
+
+```python
+with SessionLocal() as session:
+```
+
+appears twice.
+
+I don't like that.
+
+In the next sprint, we'll refactor this by introducing a `PipelineContext` object that owns:
+
+- One database session.
+- One timer.
+- One run tracker.
+
+Every stage will share that context.
+
+This eliminates duplicated session management and more closely resembles how enterprise ETL frameworks manage execution state.
+
+---
+
+# Interview Corner
+
+A strong interview question is:
+
+> "Why store ETL execution history in the database instead of relying only on log files?"
+
+A solid answer:
+
+> "Logs are useful for diagnosing technical issues, but they're not structured for querying or reporting. Storing ETL execution metadata in a database allows engineers to analyze historical pipeline performance, identify trends, audit data loads, build dashboards, and monitor reliability over time."
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-23</b></summary>
+
+Excellent. Before adding another feature, I want to make one change to the architecture.
+
+This is exactly what would happen on a real engineering team.
+
+A senior engineer would probably stop us here and say:
+
+> "The features are good, but we're starting to duplicate infrastructure code. Let's clean that up before continuing."
+
+I completely agree.
+
+So this sprint is a **refactor sprint**.
+
+No new functionality.
+
+Much better architecture.
+
+---
+
+# Sprint 23: Introduce PipelineContext
+
+## Why?
+
+Right now our pipeline has several shared objects:
+
+```text
+StageTimer
+
+ETLRunTracker
+
+SessionLocal
+
+Logger
+```
+
+And we're creating some of them in multiple places.
+
+For example:
+
+```python
+with SessionLocal() as session:
+```
+
+appears more than once.
+
+If we later add:
+
+- retry support
+- rejected-record repository
+- audit tables
+- notifications
+- metrics exporter
+
+our `run()` method will start growing again.
+
+Instead, let's group everything that belongs to a single ETL execution into one object.
+
+This pattern is common in production systems.
+
+---
+
+# Target Architecture
+
+Instead of this:
+
+```text
+ETLPipeline
+
+├── StageTimer
+├── SessionLocal()
+├── ETLRunTracker
+├── DataLoader
+└── Repository
+```
+
+We'll have:
+
+```text
+ETLPipeline
+
+        │
+
+        ▼
+
+ PipelineContext
+
+        │
+
+ ├── session
+
+ ├── timer
+
+ ├── tracker
+
+ ├── run statistics
+
+ └── future shared resources
+```
+
+Notice how much cleaner this is.
+
+---
+
+# Step 1: Create the Context
+
+Create a new file:
+
+```text
+src/pipeline/context.py
+```
+
+Add:
+
+```python
+from dataclasses import dataclass, field
+
+from sqlalchemy.orm import Session
+
+from src.monitoring.run_tracker import ETLRunTracker
+from src.monitoring.timer import StageTimer
+
+
+@dataclass
+class PipelineContext:
+    """Shared resources for one ETL execution."""
+
+    session: Session
+
+    timer: StageTimer = field(default_factory=StageTimer)
+
+    tracker: ETLRunTracker = field(default_factory=ETLRunTracker)
+
+    extracted_records: int = 0
+
+    loaded_records: int = 0
+```
+
+Notice something.
+
+This object represents one ETL execution.
+
+Not the pipeline itself.
+
+Every run gets a fresh context.
+
+---
+
+# Step 2: Update `ETLPipeline`
+
+## Remove from `__init__()`
+
+Find:
+
+```python
+self.timer = StageTimer()
+
+self.run_tracker = ETLRunTracker()
+```
+
+Delete both.
+
+Your constructor becomes:
+
+```python
+def __init__(self):
+    self.profiler = DataProfiler()
+    self.standardizer = DataStandardizer()
+    self.cleaner = DataCleaner()
+    self.validator = DataValidator()
+```
+
+---
+
+# Step 3: Create Context in `run()`
+
+Add this import:
+
+```python
+from src.pipeline.context import PipelineContext
+```
+
+Now, inside `run()`.
+
+Immediately after:
+
+```python
+logger.info("Starting ETL Pipeline")
+```
+
+replace your current workflow with:
+
+```python
+with SessionLocal() as session:
+
+    context = PipelineContext(session=session)
+
+    ...
+```
+
+Everything inside the pipeline will now use `context`.
+
+---
+
+# Step 4: Update Timer Usage
+
+Currently you probably have:
+
+```python
+self.timer.measure(...)
+```
+
+Replace every occurrence with:
+
+```python
+context.timer.measure(...)
+```
+
+Example.
+
+Replace
+
+```python
+dataframe = self.timer.measure(
+    "Extraction",
+    lambda: self._extract(source),
+)
+```
+
+with
+
+```python
+dataframe = context.timer.measure(
+    "Extraction",
+    lambda: self._extract(source),
+)
+```
+
+Do this for:
+
+- Extraction
+- Profiling
+- Transformation
+- Validation
+- Loading
+
+---
+
+# Step 5: Store Statistics
+
+Immediately after extraction.
+
+Find:
+
+```python
+dataframe = context.timer.measure(...)
+```
+
+Below it add:
+
+```python
+context.extracted_records = len(dataframe)
+```
+
+---
+
+After loading.
+
+Add:
+
+```python
+context.loaded_records = len(dataframe)
+```
+
+Notice something.
+
+We no longer calculate these values repeatedly.
+
+The context owns them.
+
+---
+
+# Step 6: Refactor `_load()`
+
+Current signature:
+
+```python
+def _load(self, dataframe):
+```
+
+Replace with:
+
+```python
+def _load(
+    self,
+    dataframe,
+    context: PipelineContext,
+):
+```
+
+Replace:
+
+```python
+with SessionLocal() as session:
+
+    loader = DataLoader(session)
+```
+
+with:
+
+```python
+loader = DataLoader(context.session)
+```
+
+The loader now uses the session already owned by the pipeline.
+
+No second session.
+
+---
+
+Update the call.
+
+Replace
+
+```python
+lambda: self._load(dataframe)
+```
+
+with
+
+```python
+lambda: self._load(
+    dataframe,
+    context,
+)
+```
+
+---
+
+# Step 7: Refactor Run Repository
+
+Previously we created another session.
+
+Delete this entire block:
+
+```python
+with SessionLocal() as session:
+
+    repository = ETLRunRepository(session)
+```
+
+Replace with:
+
+```python
+repository = ETLRunRepository(
+    context.session,
+)
+```
+
+Now the ETL run history and patient loading happen inside the same session.
+
+That's much cleaner.
+
+---
+
+# Step 8: Update Tracker Usage
+
+Replace
+
+```python
+self.run_tracker.build(...)
+```
+
+with
+
+```python
+context.tracker.build(
+    ...
+    extracted=context.extracted_records,
+    loaded=context.loaded_records,
+    duration=context.timer.total_time,
+)
+```
+
+Everything now comes from the execution context.
+
+---
+
+# Result
+
+Your `run()` method becomes much easier to follow:
+
+```text
+run()
+
+│
+
+├── create context
+
+├── Extraction
+
+├── Profiling
+
+├── Transformation
+
+├── Validation
+
+├── Loading
+
+├── Save execution history
+
+└── Commit
+```
+
+All shared state lives in one place.
+
+---
+
+# Why This Is Better
+
+Suppose six months from now we add:
+
+```text
+Correlation ID
+
+Current filename
+
+Retry count
+
+Pipeline version
+
+Notification service
+
+Metrics exporter
+
+Execution UUID
+```
+
+Without `PipelineContext`:
+
+Every method signature grows.
+
+```python
+_load(
+    dataframe,
+    session,
+    timer,
+    tracker,
+    logger,
+    ...
+)
+```
+
+With `PipelineContext`:
+
+```python
+_load(
+    dataframe,
+    context,
+)
+```
+
+Much cleaner.
+
+---
+
+# One Small Improvement
+
+There's one thing I intentionally did not address yet.
+
+Right now, `_validate()` returns validation results, but we ignore them.
+
+Soon we'll change the validator to return:
+
+```python
+ValidationResult
+```
+
+containing:
+
+```text
+Valid rows
+
+Invalid rows
+
+Validation report
+
+Rejected records
+```
+
+That will let us implement one of the most valuable production ETL features:
+
+```text
+Bad records
+
+↓
+
+Reject table
+
+↓
+
+Continue loading good records
+```
+
+Instead of failing the whole pipeline because two rows had invalid dates.
+
+This is exactly how enterprise healthcare integrations behave.
+
+---
+
+## 🚀 Sprint 24 Preview
+
+This is where your project will become noticeably different from most ETL tutorials.
+
+Instead of rejecting an entire file because of a few bad rows, we'll implement a **quarantine mechanism**.
+
+Imagine a CSV with 100,000 patient records.
+
+Three rows contain invalid dates.
+
+A beginner pipeline:
+
+```text
+Validation fails
+
+↓
+
+Nothing loads
+```
+
+A production pipeline:
+
+```text
+100,000 rows
+
+↓
+
+99,997 valid
+
+↓
+
+Load into warehouse
+
+↓
+
+3 invalid
+
+↓
+
+Store in rejected_records table
+
+↓
+
+Generate validation report
+```
+
+That feature alone demonstrates a strong understanding of production data engineering because it prioritizes keeping reliable data flowing while preserving bad records for later investigation.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-24</b></summary>
+
+This is my favorite sprint of the entire project.
+
+If you finish this sprint well, your ETL project immediately stands out from 95% of beginner ETL projects.
+
+Why?
+
+Because almost every tutorial does this:
+
+```text
+Extract
+↓
+
+Validate
+
+↓
+
+❌ Invalid row found
+
+↓
+
+Abort pipeline
+```
+
+That is terrible in production.
+
+Imagine Rwanda's Ministry of Health sends today's patient data.
+
+There are 1,200,000 patient records.
+
+Only one patient has an invalid birth date.
+
+Should we reject all 1.2 million records?
+
+Absolutely not.
+
+A production pipeline isolates the bad records while allowing the good ones to continue through the pipeline.
+
+That's exactly what we're going to build.
+
+---
+
+# Sprint 24: Reject Invalid Records (Quarantine Pattern)
+
+## Business Requirement
+
+> Invalid records should be separated from valid records instead of causing the entire ETL job to fail.
+
+This pattern is called a **quarantine** or **reject table**.
+
+You'll find it in:
+
+- Informatica
+- Talend
+- Azure Data Factory
+- AWS Glue
+- IBM DataStage
+- Enterprise healthcare integrations
+
+---
+
+# What We'll Build
+
+Current pipeline:
+
+```text
+CSV
+
+↓
+
+Validation
+
+↓
+
+Load Everything
+```
+
+New pipeline:
+
+```text
+CSV
+
+↓
+
+Validation
+
+↓
+
+Valid Records
+      │
+      ▼
+ Warehouse
+
+Invalid Records
+      │
+      ▼
+ rejected_records
+```
+
+Now the pipeline becomes resilient.
+
+---
+
+# First Refactor
+
+Our validator currently returns something like:
+
+```python
+{
+    "missing_patient_ids": 2,
+    "invalid_genders": 1,
+    "invalid_dates": 3,
+}
+```
+
+That's useful for reporting.
+
+But there's one major problem.
+
+We don't know which rows are invalid.
+
+We only know how many.
+
+That isn't enough.
+
+---
+
+# New Architecture
+
+Instead of returning a dictionary,
+
+we'll return a dedicated object.
+
+```text
+ValidationResult
+
+├── valid_dataframe
+
+├── invalid_dataframe
+
+└── report
+```
+
+This is much more expressive.
+
+---
+
+# Step 1: Create ValidationResult
+
+Create a new file.
+
+```text
+src/
+    validate/
+        result.py
+```
+
+---
+
+## Add
+
+```python
+from dataclasses import dataclass
+
+import pandas as pd
+
+
+@dataclass
+class ValidationResult:
+    """Represents the outcome of data validation."""
+
+    valid_data: pd.DataFrame
+
+    invalid_data: pd.DataFrame
+
+    report: dict[str, int]
+```
+
+Notice how much cleaner this is than returning a tuple.
+
+---
+
+# Step 2: Refactor Validator
+
+## File
+
+```text
+src/validate/validator.py
+```
+
+We're going to replace the return value.
+
+---
+
+## Current
+
+Something similar to:
+
+```python
+return {
+    ...
+}
+```
+
+Delete that.
+
+---
+
+## Replace with
+
+```python
+from src.validate.result import ValidationResult
+```
+
+Now, inside `validate()`.
+
+Create a validation mask.
+
+```python
+valid_mask = (
+    dataframe["patient_id"].notna()
+    & dataframe["gender"].isin(["Male", "Female"])
+    & dataframe["date_of_birth"].notna()
+)
+```
+
+Split the DataFrame.
+
+```python
+valid_data = dataframe[valid_mask].copy()
+
+invalid_data = dataframe[~valid_mask].copy()
+```
+
+Build the report.
+
+```python
+report = {
+    "missing_patient_ids": dataframe["patient_id"].isna().sum(),
+    "invalid_genders": (~dataframe["gender"].isin(["Male", "Female"])).sum(),
+    "invalid_dates": dataframe["date_of_birth"].isna().sum(),
+}
+```
+
+Return
+
+```python
+return ValidationResult(
+    valid_data=valid_data,
+    invalid_data=invalid_data,
+    report=report,
+)
+```
+
+Much better.
+
+---
+
+# Step 3: Update ValidationReport
+
+## File
+
+```text
+src/validate/report.py
+```
+
+Current:
+
+```python
+ValidationReport.log(results)
+```
+
+Replace with
+
+```python
+ValidationReport.log(result.report)
+```
+
+because we're now receiving a `ValidationResult`.
+
+---
+
+# Step 4: Update ETLPipeline
+
+Current
+
+```python
+self._validate(dataframe)
+```
+
+Replace with
+
+```python
+validation = self._validate(dataframe)
+```
+
+Update `_validate()`.
+
+Instead of
+
+```python
+results = self.validator.validate(dataframe)
+
+ValidationReport.log(results)
+
+return results
+```
+
+replace with
+
+```python
+result = self.validator.validate(dataframe)
+
+ValidationReport.log(result.report)
+
+return result
+```
+
+---
+
+# Step 5: Load Only Valid Records
+
+Current
+
+```python
+self._load(
+    dataframe,
+    context,
+)
+```
+
+Replace with
+
+```python
+self._load(
+    validation.valid_data,
+    context,
+)
+```
+
+This is the biggest behavior change.
+
+We no longer load invalid rows.
+
+---
+
+# Step 6: Track Counts
+
+After validation
+
+replace
+
+```python
+context.loaded_records = len(dataframe)
+```
+
+with
+
+```python
+context.loaded_records = len(validation.valid_data)
+```
+
+Now your ETL statistics become accurate.
+
+---
+
+# Step 7: Create Reject Model
+
+## Modify
+
+```text
+src/database/models.py
+```
+
+Add below `ETLRun`.
+
+```python
+from sqlalchemy import JSON
+```
+
+Then create:
+
+```python
+class RejectedRecord(Base):
+    __tablename__ = "rejected_records"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+        autoincrement=True,
+    )
+
+    source_system: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    reason: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    payload: Mapped[dict] = mapped_column(
+        JSON,
+        nullable=False,
+    )
+```
+
+Why JSON?
+
+Because tomorrow another source might have 30 columns instead of 6.
+
+We don't want to redesign the database every time.
+
+---
+
+# Step 8: Create Reject Repository
+
+Create
+
+```text
+src/load/rejected_repository.py
+```
+
+```python
+from sqlalchemy.orm import Session
+
+from src.database.models import RejectedRecord
+
+
+class RejectedRecordRepository:
+
+    def __init__(self, session: Session):
+        self.session = session
+
+    def save_many(self, records: list[RejectedRecord]):
+
+        self.session.add_all(records)
+```
+
+Notice.
+
+No commit.
+
+The pipeline transaction controls commits.
+
+---
+
+# Step 9: Save Rejected Records
+
+Inside `_validate()` or immediately after it in `run()`.
+
+Build:
+
+```python
+rejected = []
+
+for _, row in validation.invalid_data.iterrows():
+
+    rejected.append(
+        RejectedRecord(
+            source_system=source_system,
+            reason="Validation failed",
+            payload=row.to_dict(),
+        )
+    )
+```
+
+Then
+
+```python
+repository = RejectedRecordRepository(
+    context.session,
+)
+
+repository.save_many(rejected)
+```
+
+Now every rejected record is preserved.
+
+Nothing is lost.
+
+---
+
+# Test
+
+Create a CSV.
+
+```csv
+Patient ID,Name,Gender,DOB,Phone,District
+P001,Alice,Female,1999-01-15,0788,Gasabo
+P002,John,Unknown,1999-02-20,0788,Kicukiro
+P003,David,Male,,0788,Huye
+```
+
+Run.
+
+Warehouse
+
+```text
+patients
+
+↓
+
+Alice
+```
+
+Reject table
+
+```text
+John
+
+↓
+
+Unknown gender
+
+David
+
+↓
+
+Missing DOB
+```
+
+Exactly what we want.
+
+---
+
+<details>
+    <summary><b>Addressing some bugs</b></summary>
+
+These are excellent findings. They show you're testing the project like an engineer instead of simply implementing features. Both issues are expected after the `ValidationResult` refactor, and one of them exposes a design flaw we should fix before moving forward.
+
+Let's address them one by one.
+
+---
+
+# Issue 1: Failing Unit Test
+
+This one is straightforward.
+
+## Why it fails
+
+Previously, your validator returned a dictionary:
+
+```python
+report = validator.validate(dataframe)
+
+assert report["missing_patient_ids"] == 1
+```
+
+Now it returns:
+
+```python
+ValidationResult(
+    valid_data=...,
+    invalid_data=...,
+    report={...},
+)
+```
+
+So this line:
+
+```python
+assert report["missing_patient_ids"] == 1
+```
+
+tries to index a class, which causes:
+
+```
+TypeError:
+ValidationResult object is not subscriptable
+```
+
+---
+
+## Fix
+
+Open:
+
+```
+tests/test_validator.py
+```
+
+Replace:
+
+```python
+report = validator.validate(dataframe)
+
+assert report["missing_patient_ids"] == 1
+assert report["invalid_genders"] == 1
+assert report["invalid_dates"] == 1
+```
+
+with:
+
+```python
+result = validator.validate(dataframe)
+
+assert result.report["missing_patient_ids"] == 1
+assert result.report["invalid_genders"] == 1
+assert result.report["invalid_dates"] == 1
+```
+
+Now add a few more assertions.
+
+This is one advantage of returning a richer object.
+
+```python
+assert len(result.valid_data) == 1
+assert len(result.invalid_data) == 1
+```
+
+Your validator test becomes much stronger.
+
+---
+
+# Issue 2: Timestamp is not JSON serializable
+
+This is the interesting one.
+
+This isn't a PostgreSQL problem.
+
+It isn't a SQLAlchemy problem.
+
+It isn't even a JSON problem.
+
+It's a Pandas problem.
+
+---
+
+## What happened?
+
+Inside your quarantine code you're doing something similar to:
+
+```python
+payload=row.to_dict()
+```
+
+Looks harmless.
+
+But let's inspect the row.
+
+```python
+print(row.to_dict())
+```
+
+You'll get something like
+
+```python
+{
+    "patient_id": "P003",
+    "full_name": "David",
+    "gender": "Male",
+    "date_of_birth": Timestamp("NaT"),
+    "district": "Huye"
+}
+```
+
+or
+
+```python
+Timestamp("1999-01-15 00:00:00")
+```
+
+A Pandas `Timestamp` is **not** JSON serializable.
+
+When SQLAlchemy tries to insert the JSON column it internally calls
+
+```python
+json.dumps(payload)
+```
+
+Python immediately throws
+
+```
+TypeError
+
+Timestamp is not JSON serializable
+```
+
+Exactly the error you saw.
+
+---
+
+# Don't Hack Around It
+
+A beginner solution is:
+
+```python
+payload=str(row.to_dict())
+```
+
+Never do that.
+
+Now your JSON becomes one giant string.
+
+You lose all structure.
+
+---
+
+# Correct Solution
+
+We need a serializer.
+
+Create a helper.
+
+---
+
+## New file
+
+```
+src/utils/json.py
+```
+
+Add
+
+```python
+from datetime import date, datetime
+
+import pandas as pd
+
+
+def to_json_serializable(value):
+    """Convert objects into JSON-safe values."""
+
+    if pd.isna(value):
+        return None
+
+    if isinstance(value, (pd.Timestamp, datetime, date)):
+        return value.isoformat()
+
+    return value
+```
+
+---
+
+Now add
+
+```python
+def row_to_json(row):
+    """Convert a Pandas row into JSON."""
+
+    return {
+        column: to_json_serializable(value)
+        for column, value in row.items()
+    }
+```
+
+Notice something.
+
+This helper doesn't know anything about ETL.
+
+It simply converts Python objects into JSON-safe objects.
+
+Exactly one responsibility.
+
+---
+
+# Update the Quarantine Code
+
+Instead of
+
+```python
+payload=row.to_dict()
+```
+
+use
+
+```python
+from src.utils.json import row_to_json
+```
+
+Then
+
+```python
+payload=row_to_json(row)
+```
+
+Now
+
+```
+Timestamp
+```
+
+becomes
+
+```
+1999-01-15T00:00:00
+```
+
+which PostgreSQL accepts immediately.
+
+---
+
+# There's Another Bug Hidden Here
+
+While reading your traceback I noticed something much more important.
+
+Look carefully.
+
+```
+Loading records
+
+↓
+
+commit()
+
+↓
+
+ERROR
+```
+
+The commit failed.
+
+Why?
+
+Because rejected records are being inserted before the valid patient records are committed, and both operations are sharing the same SQLAlchemy session.
+
+This exposes a design issue.
+
+---
+
+## Who should commit?
+
+Right now you have commits scattered around.
+
+For example, your `DataLoader` probably contains something like:
+
+```python
+self.repository.session.commit()
+```
+
+I would remove that completely.
+
+Repositories and loaders should never decide when a transaction finishes.
+
+The pipeline orchestrates the work.
+
+A cleaner design is:
+
+```text
+Extract
+
+↓
+
+Transform
+
+↓
+
+Validate
+
+↓
+
+Save valid patients
+
+↓
+
+Save rejected rows
+
+↓
+
+Save ETL run
+
+↓
+
+Commit once
+```
+
+One transaction.
+
+One commit.
+
+If anything fails, everything rolls back.
+
+That's how enterprise ETL systems maintain consistency.
+
+---
+
+# I Recommend One Small Refactor Before We Continue
+
+Instead of continuing with more features, I'd like to refactor transaction management.
+
+The goal would be:
+
+```
+ETLPipeline
+
+↓
+
+begin transaction
+
+↓
+
+load patients
+
+↓
+
+save rejected rows
+
+↓
+
+save ETL run
+
+↓
+
+commit
+
+↓
+
+done
+```
+
+No `commit()` inside:
+
+- `DataLoader`
+- `PatientRepository`
+- `RejectedRepository`
+- `ETLRunRepository`
+
+Each of those classes should only stage changes with:
+
+```python
+session.add(...)
+```
+
+or
+
+```python
+session.add_all(...)
+```
+
+The pipeline should perform the single `session.commit()` once everything succeeds, and `session.rollback()` if anything fails.
+
+This gives you atomic ETL runs. Either all related data is persisted together, or none of it is. That's the behavior you'd want in a production healthcare integration pipeline.
+
+</details>
+
+---
+
+# What About the Reason?
+
+Right now
+
+```python
+reason="Validation failed"
+```
+
+is too generic.
+
+In the next sprint we'll generate reasons like
+
+```text
+Invalid gender
+
+Missing patient ID
+
+Invalid date format
+
+Duplicate patient ID
+
+Phone number too short
+```
+
+That makes debugging much easier for data stewards.
+
+---
+
+# Why This Sprint Matters
+
+If I were interviewing two candidates:
+
+Candidate A:
+
+> "My ETL pipeline validates records."
+
+Candidate B:
+
+> "My ETL pipeline separates valid and invalid records, stores rejected rows in a quarantine table as JSON for later remediation, and continues loading valid data to maintain data availability."
+
+Candidate B demonstrates a much stronger understanding of production data engineering.
+
+---
+
+## One Final Suggestion
+
+This sprint exposes one weakness in our current validator.
+
+We're validating everything in one large method.
+
+As validation rules grow, that method will become harder to maintain.
+
+In the next refactor, I'd like us to move toward a rule-based validation engine, where each rule is its own class, such as:
+
+```text
+src/validate/rules/
+├── patient_id_rule.py
+├── gender_rule.py
+├── date_of_birth_rule.py
+├── phone_number_rule.py
+└── duplicate_patient_rule.py
+```
+
+The validator would simply execute all registered rules and combine their results.
+
+This follows the Open/Closed Principle: adding a new validation rule won't require modifying the validator itself. That's a common design in enterprise ETL frameworks and will make your project significantly more extensible.
+
+---
+
+<details>
+    <summary><b>More Clarity on Step-3: Update ValidationReport</b></summary>
+
+Good catch. This is exactly the kind of thing you should question instead of assuming the instructions are always correct.
+
+The confusion comes from the fact that I was referring to the **call site**, not the implementation of `ValidationReport`.
+
+Your `report.py` is already correct:
+
+```python
+from src.logging.logger import logger
+
+
+class ValidationReport:
+    @staticmethod
+    def log(results: dict) -> None:
+        logger.info("Validation Report")
+        for rule, count in results.items():
+            logger.info("%s: %s", rule, count)
+```
+
+There is nothing to change in this file.
+
+---
+
+## What actually changes
+
+The change happens in **`etl_pipeline.py`**, because your validator will no longer return a `dict`.
+
+### Before
+
+Your validator returned:
+
+```python
+{
+    "missing_patient_ids": 0,
+    "invalid_genders": 1,
+    "invalid_dates": 2,
+}
+```
+
+So you had:
+
+```python
+validation_results = self.validator.validate(dataframe)
+
+ValidationReport.log(validation_results)
+```
+
+Here, `validation_results` was a dictionary.
+
+---
+
+### After introducing `ValidationResult`
+
+Your validator returns something like:
+
+```python
+ValidationResult(
+    valid_data=...,
+    invalid_data=...,
+    report={
+        "missing_patient_ids": 0,
+        "invalid_genders": 1,
+        "invalid_dates": 2,
+    },
+)
+```
+
+Now you receive an object, not a dictionary.
+
+So instead of passing the whole object:
+
+```python
+ValidationReport.log(result)      # ❌ Wrong
+```
+
+you pass only its `report` field:
+
+```python
+ValidationReport.log(result.report)   # ✅ Correct
+```
+
+---
+
+## Therefore, `_validate()` changes
+
+### Before
+
+```python
+def _validate(self, dataframe):
+    logger.info("Running validation")
+
+    results = self.validator.validate(dataframe)
+
+    ValidationReport.log(results)
+
+    return results
+```
+
+---
+
+### After
+
+```python
+def _validate(self, dataframe):
+    logger.info("Running validation")
+
+    result = self.validator.validate(dataframe)
+
+    ValidationReport.log(result.report)
+
+    return result
+```
+
+Notice that **`ValidationReport` itself did not change**.
+
+Only the type of object returned by `DataValidator.validate()` changed.
+
+---
+
+## My recommendation
+
+I also want to pause the current roadmap for a moment.
+
+We've reached a point where several consecutive sprints introduce significant architectural changes. Before continuing with the quarantine feature, I'd like us to first stabilize the validation layer.
+
+Here's the order I'd recommend:
+
+1. Refactor `ValidationResult` and make sure everything compiles.
+2. Verify the pipeline still loads valid records correctly.
+3. Refactor validation into reusable rule classes.
+4. Then implement the quarantine table.
+
+That progression is smaller, easier to test, and closer to how a production team would evolve the codebase. It also reduces the chances of introducing multiple bugs at once.
+
+<details>
+    <summary><b>Step-3 Enhancement...</b></summary>
+
+You're very close, but **no**. There are a couple of inconsistencies because we've mixed two different refactoring stages. This is exactly why I suggested slowing down a bit. Let's review it as if I were reviewing your pull request.
+
+Overall, I'd rate it **9.5/10**. The remaining issues are small but important.
+
+---
+
+# ✅ 1. Biggest Issue: Validation result is ignored
+
+Right now you have:
+
+```python
+context.timer.measure(
+    "Validation",
+    lambda: self._validate(dataframe),
+)
+```
+
+But `_validate()` now returns a `ValidationResult`.
+
+You're throwing it away.
+
+Later, you do:
+
+```python
+self._load(
+    dataframe,
+    context,
+)
+```
+
+which loads **all** rows, including invalid ones.
+
+Instead, capture the result:
+
+```python
+validation = context.timer.measure(
+    "Validation",
+    lambda: self._validate(dataframe),
+)
+```
+
+Then load only the valid records:
+
+```python
+context.timer.measure(
+    "Loading",
+    lambda: self._load(
+        validation.valid_data,
+        context,
+    ),
+)
+```
+
+This is the biggest issue in the current implementation.
+
+---
+
+# ✅ 2. Loaded record count
+
+Currently:
+
+```python
+context.loaded_records = len(dataframe)
+```
+
+That was correct before introducing `ValidationResult`.
+
+Now it should be:
+
+```python
+context.loaded_records = len(validation.valid_data)
+```
+
+Otherwise, your ETL run history will incorrectly report that all records were loaded.
+
+---
+
+# ✅ 3. Return value
+
+Currently:
+
+```python
+return dataframe
+```
+
+Ask yourself:
+
+What should `run()` return?
+
+Originally it returned the transformed DataFrame because that's all we had.
+
+Now we have:
+
+- `validation.valid_data`
+- `validation.invalid_data`
+
+I would return the valid data:
+
+```python
+return validation.valid_data
+```
+
+Later we might even return the entire `ValidationResult`, but for now, returning the valid records is the better choice.
+
+---
+
+# ✅ 4. `_profile()`
+
+You currently have:
+
+```python
+def _profile(self, dataframe):
+    profile = self.profiler.profile(dataframe)
+
+    logger.info(
+        "Dataset Profile: %s",
+        profile,
+    )
+
+    return profile
+```
+
+Notice that you never use the returned profile.
+
+You're doing:
+
+```python
+context.timer.measure(
+    "Profiling",
+    lambda: self._profile(dataframe),
+)
+```
+
+No one uses the return value.
+
+I'd simplify `_profile()`:
+
+```python
+def _profile(self, dataframe):
+    """Generate dataset profile."""
+
+    profile = self.profiler.profile(dataframe)
+
+    logger.info(
+        "Dataset Profile: %s",
+        profile,
+    )
+```
+
+No return statement.
+
+Cleaner.
+
+---
+
+# ✅ 5. Loading log
+
+This:
+
+```python
+logger.info(
+    "Loaded %s records into PostgreSQL.",
+    len(dataframe),
+)
+```
+
+is fine because `_load()` now receives:
+
+```python
+validation.valid_data
+```
+
+So `len(dataframe)` already represents the valid records.
+
+No changes needed.
+
+---
+
+# ⚠️ 6. Repository import
+
+Currently:
+
+```python
+from src.load.run_repository import ETLRunRepository
+```
+
+This works.
+
+Personally, I'd move it to:
+
+```text
+src/repositories/
+```
+
+instead of
+
+```text
+src/load/
+```
+
+Why?
+
+`ETLRunRepository` doesn't load data.
+
+It persists metadata.
+
+The current location isn't wrong, but after a few more repositories you'll probably want something like:
+
+```text
+src/
+    repositories/
+        patient_repository.py
+        rejected_record_repository.py
+        etl_run_repository.py
+```
+
+For now, you can leave it where it is.
+
+---
+
+# ⚠️ 7. Exception block
+
+This is good:
+
+```python
+except Exception as error:
+```
+
+Much better than:
+
+```python
+except Exception:
+```
+
+because you preserve the error message.
+
+---
+
+# ⭐ 8. One thing I would improve
+
+Instead of:
+
+```python
+validation = context.timer.measure(
+    "Validation",
+    lambda: self._validate(dataframe),
+)
+```
+
+I'd eventually like `_validate()` to update the context itself:
+
+```python
+validation = context.validation
+```
+
+or
+
+```python
+context.validation_result
+```
+
+Why?
+
+As the project grows, more parts of the pipeline will need validation details.
+
+Keeping them in the context avoids passing another object around.
+
+That's a future enhancement, not something to change now.
+
+---
+
+# ✅ What `run()` should look like
+
+The key flow should now be:
+
+```python
+dataframe = extract()
+
+profile()
+
+dataframe = transform()
+
+validation = validate()
+
+load(validation.valid_data)
+
+context.loaded_records = len(validation.valid_data)
+
+save_run()
+
+return validation.valid_data
+```
+
+That's the important change.
+
+---
+
+# My Recommendation Before Moving On
+
+I'd like us to stop adding new features after this change and verify everything still works.
+
+Specifically:
+
+1. Create a CSV with one invalid gender.
+2. Run the pipeline.
+3. Confirm:
+   - `patients` contains only valid rows.
+   - `rejected_records` contains the invalid row.
+   - `etl_runs.loaded_records` equals only the number of valid rows.
+   - The execution summary still prints correctly.
+
+Once those four checks pass, we'll have a solid foundation for the next phase, which will introduce a rule-based validation engine and API ingestion. That sequence will keep the project stable while continuing to add features that align closely with the ETL role you're targeting.
+
+</details>
+</details>
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-22 Recap...</b></summary>
+
+Perfect. I think this is the right time to slow down and improve the architecture before adding more ETL features. This is exactly what senior engineers do. They pause feature development periodically to reduce technical debt.
+
+Our goal for the next sprint is simple:
+
+> The pipeline becomes the only class responsible for database transactions.
+
+That means:
+
+- ✅ Repositories only save objects.
+- ✅ `DataLoader` only stages inserts.
+- ✅ `ETLPipeline` decides when to `commit()` or `rollback()`.
+
+This is called the **Unit of Work** pattern, and you'll see it in many production systems.
+
+---
+
+# Sprint 22: Centralize Transaction Management
+
+## Goal
+
+Current flow:
+
+```text
+ETLPipeline
+    │
+    ├── DataLoader
+    │      └── commit()
+    │
+    ├── RejectedRepository
+    │
+    └── ETLRunRepository
+```
+
+Target flow:
+
+```text
+ETLPipeline
+    │
+    ├── DataLoader
+    ├── RejectedRepository
+    ├── ETLRunRepository
+    │
+    ├── session.commit()
+    └── session.rollback()
+```
+
+Only one commit.
+
+---
+
+# Step 1. Refactor DataLoader
+
+Open:
+
+```text
+src/load/loader.py
+```
+
+You probably have something similar to this:
+
+```python
+class DataLoader:
+    ...
+
+    def load(self, dataframe):
+        self.repository.save_many(records)
+
+        self.repository.session.commit()
+```
+
+or
+
+```python
+self.session.commit()
+```
+
+### Remove the commit
+
+It should become:
+
+```python
+class DataLoader:
+    ...
+
+    def load(self, dataframe):
+        self.repository.save_many(records)
+```
+
+Nothing else.
+
+The loader should never commit.
+
+---
+
+## Why?
+
+Imagine loading one million records.
+
+The loader doesn't know whether another repository still needs to save metadata.
+
+Only the pipeline knows when the ETL job is complete.
+
+---
+
+# Step 2. Check Repositories
+
+Open:
+
+```text
+src/load/patient_repository.py
+```
+
+Look for:
+
+```python
+session.commit()
+```
+
+If you find one,
+
+delete it.
+
+The repository should only do:
+
+```python
+session.add(...)
+```
+
+or
+
+```python
+session.add_all(...)
+```
+
+---
+
+Do the same for:
+
+```text
+src/load/rejected_repository.py
+```
+
+and
+
+```text
+src/load/run_repository.py
+```
+
+None of them should call:
+
+```python
+session.commit()
+```
+
+or
+
+```python
+session.rollback()
+```
+
+Repositories only stage database changes.
+
+---
+
+# Step 3. Commit Inside ETLPipeline
+
+Now open:
+
+```text
+src/pipeline/etl_pipeline.py
+```
+
+Find this section:
+
+```python
+repository.save(run)
+
+logger.info(
+    "Pipeline completed successfully...",
+)
+```
+
+Immediately after:
+
+```python
+repository.save(run)
+```
+
+add:
+
+```python
+context.session.commit()
+```
+
+Now the flow becomes:
+
+```text
+Load valid patients
+
+↓
+
+Save rejected rows
+
+↓
+
+Save ETL run
+
+↓
+
+Commit
+```
+
+Exactly what we want.
+
+---
+
+# Step 4. Rollback
+
+Now go to the exception block.
+
+Replace:
+
+```python
+except Exception as error:
+    logger.exception(...)
+```
+
+with:
+
+```python
+except Exception as error:
+    context.session.rollback()
+
+    logger.exception(
+        "Pipeline execution failed"
+    )
+```
+
+Rollback should happen before anything else.
+
+---
+
+# Why?
+
+Imagine:
+
+```text
+Insert patients
+
+↓
+
+Insert rejected rows
+
+↓
+
+Network interruption
+
+↓
+
+Crash
+```
+
+Rollback returns the database to its previous state.
+
+Without rollback, SQLAlchemy leaves the session unusable until you explicitly roll it back.
+
+---
+
+# Step 5. Verify
+
+Run the pipeline.
+
+Expected behavior:
+
+```text
+Loading records
+
+Loaded 1 records
+
+Saving ETL run
+
+Pipeline completed successfully
+```
+
+Check PostgreSQL.
+
+All three tables should still contain data.
+
+Now intentionally create an error.
+
+For example:
+
+```python
+raise RuntimeError("Testing rollback")
+```
+
+Place it immediately before:
+
+```python
+context.session.commit()
+```
+
+Run again.
+
+Now verify:
+
+```sql
+SELECT COUNT(*) FROM patients;
+
+SELECT COUNT(*) FROM rejected_records;
+
+SELECT COUNT(*) FROM etl_runs;
+```
+
+The counts should remain exactly as they were before the run.
+
+That proves the transaction rolled back successfully.
+
+After testing, remove the temporary `raise RuntimeError(...)`.
+
+---
+
+## What comes next
+
+After this sprint, we'll start making the validation engine much more realistic.
+
+Instead of:
+
+```text
+reason = "Validation failed"
+```
+
+we'll generate row-specific reasons like:
+
+- `Invalid gender`
+- `Missing patient ID`
+- `Invalid date of birth`
+- `Phone number must contain 10 digits`
+- `Duplicate patient ID`
+
+That improvement will make the `rejected_records` table useful for data stewards and analysts, which is exactly how quarantine tables are used in real healthcare ETL pipelines.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Next Sprints Planning</b></summary>
+
+Yes. I think this is the right time to move on.
+
+You've reached an important milestone. Instead of continuing to polish transaction management indefinitely, we should start adding features that make the project look like a real healthcare ETL platform. We can always come back for a final refactoring pass later.
+
+## Where we stand
+
+Here's how I'd assess the project so far:
+
+| Component              | Status                 |
+| ---------------------- | ---------------------- |
+| Project architecture   | ✅ Stable              |
+| Modular extractors     | ✅ Complete            |
+| Data profiling         | ✅ Complete            |
+| Data standardization   | ✅ Complete            |
+| Data cleaning          | ✅ Complete            |
+| Validation             | ✅ Good foundation     |
+| PostgreSQL loading     | ✅ Complete            |
+| Upserts                | ✅ Complete            |
+| Execution logging      | ✅ Complete            |
+| Execution timing       | ✅ Complete            |
+| ETL execution history  | ✅ Complete            |
+| Rejected records table | ✅ Good foundation     |
+| Transaction management | ✅ Good enough for now |
+
+This is already much stronger than the typical ETL portfolio project you'll find online.
+
+---
+
+# Phase 2: Production Data Quality Engine
+
+This is where the project starts resembling the responsibilities in the job description you shared.
+
+Instead of having one validator containing several checks, we'll build a validation engine.
+
+Current architecture:
+
+```text
+DataValidator
+    ├── validate patient id
+    ├── validate gender
+    ├── validate date
+    └── validate phone
+```
+
+Target architecture:
+
+```text
+ValidationEngine
+        │
+        ├── PatientIdRule
+        ├── GenderRule
+        ├── DateOfBirthRule
+        ├── PhoneNumberRule
+        ├── DistrictRule
+        └── DuplicatePatientRule
+```
+
+This is much easier to extend.
+
+---
+
+# Sprint 23: Rule-Based Validation
+
+## Goal
+
+Replace one large validator with independent validation rules.
+
+We'll create a structure like this:
+
+```text
+src/
+    validate/
+        rules/
+            base.py
+            patient_id.py
+            gender.py
+            dob.py
+            phone.py
+```
+
+Later we'll add:
+
+```text
+district.py
+duplicate_patient.py
+national_id.py
+```
+
+without changing the validator itself.
+
+This is a classic application of the Open/Closed Principle.
+
+---
+
+## Sprint 24: Specific Rejection Reasons
+
+Instead of storing:
+
+```text
+Validation failed
+```
+
+we'll generate:
+
+```text
+Invalid gender
+```
+
+or
+
+```text
+Missing patient ID
+```
+
+or
+
+```text
+Invalid date format
+```
+
+or
+
+```text
+Phone number must contain 10 digits
+```
+
+or
+
+```text
+Duplicate patient ID
+```
+
+This is how data stewards identify and fix bad records.
+
+---
+
+## Sprint 25: Phone Number Validation
+
+We'll implement checks such as:
+
+- Missing phone number
+- Too short
+- Too long
+- Contains letters
+- Invalid Rwanda format
+
+For example:
+
+```text
+0788123456      ✅
+
+250788123456    ✅
+
+12345           ❌
+
+07ABC12345      ❌
+
+NULL            ❌
+```
+
+---
+
+## Sprint 26: Duplicate Detection
+
+We'll detect:
+
+- Duplicate patient IDs within the incoming file.
+- Duplicate patient IDs already in PostgreSQL.
+- Duplicate records based on business rules.
+
+This introduces an important ETL concept: data quality versus data integrity.
+
+---
+
+## Sprint 27: Data Quality Metrics
+
+At the end of every run, we'll produce a summary like:
+
+```text
+Records extracted : 1000
+
+Valid             : 972
+
+Rejected          : 28
+
+Success rate      : 97.2%
+
+Top rejection reasons
+
+• Invalid phone : 12
+• Invalid gender : 8
+• Missing DOB : 5
+• Missing ID : 3
+```
+
+This is the kind of operational insight ETL engineers and analysts use to monitor data quality.
+
+---
+
+## Sprint 28: REST API Extraction
+
+So far we've extracted from:
+
+- CSV
+- Excel
+- JSON
+
+Next we'll add:
+
+```text
+Hospital API
+
+↓
+
+ExtractorFactory
+
+↓
+
+Pipeline
+```
+
+We'll use the `requests` library to fetch patient data from a simulated API.
+
+This aligns directly with the job requirement around APIs and data exchange.
+
+---
+
+## Sprint 29: Scheduling
+
+We'll automate the pipeline using:
+
+- Cron (Linux)
+- Windows Task Scheduler
+- Airflow
+
+We'll begin with Airflow because it's widely used in data engineering.
+
+---
+
+## Sprint 30: Docker
+
+We'll containerize the project with:
+
+- PostgreSQL
+- ETL application
+
+using Docker Compose.
+
+That will make the project much easier to run and deploy.
+
+---
+
+## Sprint 31: Documentation
+
+We'll finish with:
+
+- Architecture diagram
+- Data flow diagram
+- Sequence diagram
+- Comprehensive `README.md`
+- API documentation
+- Interview talking points
+
+By the end, this repository won't just demonstrate Python and SQL. It will tell the story of how you designed a maintainable ETL system, handled data quality, built reusable components, tracked execution history, and prepared the project for API integrations and orchestration. Those are exactly the kinds of decisions interviewers often ask candidates to explain.
+
+I think Sprint 23, the rule-based validation engine, is the right next step. It's one of the biggest architectural improvements remaining, and every validation feature we add afterward will build cleanly on top of it.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-23</b></summary>
+
+Excellent. This is one of the biggest improvements we'll make to the project. After this sprint, adding new validation rules will become much easier, and your project will look much closer to production ETL software.
+
+# Sprint 23: Rule-Based Validation Engine
+
+## Goal
+
+Instead of one validator containing all validation logic:
+
+```text
+DataValidator
+    ├── validate patient ids
+    ├── validate gender
+    ├── validate dates
+    └── validate phones
+```
+
+we want:
+
+```text
+ValidationEngine
+        │
+        ├── PatientIdRule
+        ├── GenderRule
+        ├── DateOfBirthRule
+        ├── PhoneNumberRule
+        └── ...
+```
+
+Notice something important.
+
+The validator no longer knows _how_ to validate.
+
+It only coordinates the rules.
+
+This follows the **Open/Closed Principle**.
+
+Later we add:
+
+```
+NationalIdRule
+```
+
+without modifying `DataValidator`.
+
+---
+
+# Step 1. Create the rules package
+
+Create this directory:
+
+```text
+src/
+└── validate/
+    └── rules/
+```
+
+Inside it create:
+
+```text
+src/
+└── validate/
+    └── rules/
+        __init__.py
+        base.py
+        gender.py
+        patient_id.py
+        date_of_birth.py
+```
+
+We won't create `phone.py` yet because we'll dedicate the next sprint to it.
+
+---
+
+# Step 2. Create the base rule
+
+Create
+
+```text
+src/validate/rules/base.py
+```
+
+Add:
+
+```python
+from abc import ABC, abstractmethod
+
+import pandas as pd
+
+
+class ValidationRule(ABC):
+    """Base class for all validation rules."""
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """Human-readable rule name."""
+
+    @abstractmethod
+    def check(self, dataframe: pd.DataFrame) -> pd.Series:
+        """
+        Return a boolean mask.
+
+        True means the row violates this rule.
+        """
+```
+
+---
+
+## Why return a boolean mask?
+
+Suppose we have
+
+| patient | gender  |
+| ------- | ------- |
+| Alice   | Female  |
+| John    | Unknown |
+| David   | Male    |
+
+The rule returns
+
+```python
+False
+True
+False
+```
+
+meaning
+
+```
+Only row 2 failed.
+```
+
+This is much faster than looping row by row.
+
+Pandas is optimized for vectorized operations like this.
+
+---
+
+# Step 3. Create the first rule
+
+Create
+
+```text
+src/validate/rules/gender.py
+```
+
+Add:
+
+```python
+import pandas as pd
+
+from src.validate.rules.base import ValidationRule
+
+
+class GenderRule(ValidationRule):
+
+    @property
+    def name(self):
+        return "Invalid gender"
+
+    def check(self, dataframe: pd.DataFrame):
+
+        return ~dataframe["gender"].isin(
+            [
+                "Male",
+                "Female",
+            ]
+        )
+```
+
+Notice how tiny this class is.
+
+One responsibility.
+
+One validation.
+
+Nothing more.
+
+---
+
+# Step 4. Patient ID rule
+
+Create
+
+```text
+src/validate/rules/patient_id.py
+```
+
+```python
+import pandas as pd
+
+from src.validate.rules.base import ValidationRule
+
+
+class PatientIdRule(ValidationRule):
+
+    @property
+    def name(self):
+        return "Missing patient ID"
+
+    def check(self, dataframe):
+
+        return dataframe["patient_id"].isna()
+```
+
+---
+
+# Step 5. Date rule
+
+Create
+
+```text
+src/validate/rules/date_of_birth.py
+```
+
+```python
+import pandas as pd
+
+from src.validate.rules.base import ValidationRule
+
+
+class DateOfBirthRule(ValidationRule):
+
+    @property
+    def name(self):
+        return "Invalid date of birth"
+
+    def check(self, dataframe):
+
+        return dataframe["date_of_birth"].isna()
+```
+
+---
+
+# Step 6. Refactor DataValidator
+
+Now open
+
+```text
+src/validate/validator.py
+```
+
+Don't rewrite everything at once.
+
+First, add a constructor.
+
+Replace your current class definition with:
+
+```python
+from src.validate.rules.gender import GenderRule
+from src.validate.rules.patient_id import PatientIdRule
+from src.validate.rules.date_of_birth import DateOfBirthRule
+
+
+class DataValidator:
+
+    def __init__(self):
+
+        self.rules = [
+            PatientIdRule(),
+            GenderRule(),
+            DateOfBirthRule(),
+        ]
+```
+
+Leave the rest of the file untouched for the moment.
+
+Run the project.
+
+It should still import correctly.
+
+If there are import errors, fix those before continuing.
+
+---
+
+# Step 7. Commit
+
+Once you've confirmed the project still starts successfully:
+
+```bash
+git add .
+
+git commit -m "refactor(validation): introduce rule-based validation architecture"
+```
+
+Notice that we haven't changed the validation behavior yet.
+
+We've only introduced the architecture.
+
+That's intentional.
+
+Small, safe refactors are much easier to test than changing the architecture and business logic in the same commit.
+
+---
+
+## What we'll do in the next sprint
+
+The next sprint will make `DataValidator` execute those rules dynamically instead of containing hardcoded checks.
+
+After that, adding a new rule becomes as simple as:
+
+```python
+class PhoneNumberRule(ValidationRule):
+    ...
+```
+
+and registering it in the validator.
+
+No changes to the validation algorithm itself. That's one of the main benefits of this design.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-24</b></summary>
+
+Perfect. This sprint is where the architecture starts paying off. We already created the rule classes. Now we're going to make the validator execute them automatically.
+
+After this sprint, adding a new validation rule will take about 20 lines of code instead of modifying a large validator.
+
+---
+
+# Sprint 24: Make `DataValidator` Execute Rules
+
+## Goal
+
+Instead of:
+
+```text
+validate patient ids
+
+↓
+
+validate genders
+
+↓
+
+validate dates
+```
+
+hardcoded inside `DataValidator`, we'll loop through the registered rules.
+
+---
+
+# Step 1. Open `src/validate/validator.py`
+
+You'll probably have something similar to:
+
+```python
+missing_patient_ids = ...
+
+invalid_genders = ...
+
+invalid_dates = ...
+```
+
+We're going to replace almost all of that.
+
+---
+
+# Step 2. Import `ValidationResult`
+
+At the top, keep or add:
+
+```python
+from src.validate.result import ValidationResult
+```
+
+---
+
+# Step 3. Replace `validate()`
+
+Replace your current `validate()` implementation with this:
+
+```python
+def validate(self, dataframe):
+    """
+    Execute every validation rule.
+    """
+
+    report = {}
+
+    invalid_mask = None
+
+    for rule in self.rules:
+
+        mask = rule.check(dataframe)
+
+        report[rule.name] = int(mask.sum())
+
+        if invalid_mask is None:
+            invalid_mask = mask
+        else:
+            invalid_mask |= mask
+
+    valid_data = dataframe.loc[~invalid_mask].copy()
+
+    invalid_data = dataframe.loc[invalid_mask].copy()
+
+    return ValidationResult(
+        valid_data=valid_data,
+        invalid_data=invalid_data,
+        report=report,
+    )
+```
+
+Don't worry if it looks unfamiliar. Let's break it down.
+
+---
+
+# Step 4. Understand `invalid_mask`
+
+Suppose your data is:
+
+| Patient | Gender  | DOB |
+| ------- | ------- | --- |
+| Alice   | Female  | ✔   |
+| John    | Unknown | ✔   |
+| David   | Male    | ❌  |
+
+### `GenderRule`
+
+returns
+
+```python
+False
+True
+False
+```
+
+---
+
+### `DateOfBirthRule`
+
+returns
+
+```python
+False
+False
+True
+```
+
+---
+
+Now this line:
+
+```python
+invalid_mask |= mask
+```
+
+produces
+
+```python
+False
+True
+True
+```
+
+Meaning:
+
+- Alice is valid.
+- John is invalid.
+- David is invalid.
+
+No loops over rows are needed.
+
+This is one reason Pandas performs well for ETL.
+
+---
+
+# Step 5. Update the report
+
+Notice we changed this:
+
+Previously:
+
+```python
+report["invalid_dates"] = ...
+```
+
+Now:
+
+```python
+report[rule.name] = int(mask.sum())
+```
+
+The report automatically becomes:
+
+```python
+{
+    "Missing patient ID": 0,
+    "Invalid gender": 1,
+    "Invalid date of birth": 2,
+}
+```
+
+Now every new rule appears automatically.
+
+---
+
+# Step 6. Run the pipeline
+
+Run:
+
+```bash
+py main.py
+```
+
+Your validation report should now look like:
+
+```text
+Validation Report
+
+Missing patient ID : 0
+
+Invalid gender : 1
+
+Invalid date of birth : 1
+```
+
+Notice we didn't modify `ValidationReport`.
+
+It simply prints whatever dictionary it receives.
+
+---
+
+# Step 7. Update the validator test
+
+Open:
+
+```text
+tests/test_validator.py
+```
+
+Replace:
+
+```python
+assert result.report["missing_patient_ids"] == 1
+```
+
+with:
+
+```python
+assert result.report["Missing patient ID"] == 1
+```
+
+Likewise:
+
+Replace
+
+```python
+assert result.report["invalid_genders"] == 1
+```
+
+with
+
+```python
+assert result.report["Invalid gender"] == 1
+```
+
+Replace
+
+```python
+assert result.report["invalid_dates"] == 1
+```
+
+with
+
+```python
+assert result.report["Invalid date of birth"] == 1
+```
+
+Also keep:
+
+```python
+assert len(result.valid_data) == 1
+assert len(result.invalid_data) == 1
+```
+
+These assertions verify that the validator is correctly splitting the dataset.
+
+---
+
+# Step 8. Run the tests
+
+Run:
+
+```bash
+pytest
+```
+
+Everything should pass.
+
+---
+
+# Why this is a significant improvement
+
+At the beginning of the project, adding a validation rule required editing the validator itself.
+
+Now adding a rule only requires:
+
+1. Creating a new class.
+2. Registering it in `self.rules`.
+
+The validation algorithm never changes.
+
+That's a common pattern in production ETL systems because validation requirements evolve over time.
+
+---
+
+## Next Sprint
+
+The next sprint is one of my favorites because it makes the quarantine table much more useful.
+
+Instead of every rejected row having:
+
+```text
+Validation failed
+```
+
+each row will include its specific reason, such as:
+
+```text
+Invalid gender
+Missing patient ID
+Invalid date of birth
+Phone number must contain 10 digits
+```
+
+That will turn `rejected_records` into a practical data quality report rather than just a storage table for invalid rows.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-25</b></summary>
+
+Excellent. This sprint is one of the most important in the entire project because it moves us from **record-level validation** to **rule-level diagnostics**.
+
+Right now, every rejected row is stored like this:
+
+| payload | reason            |
+| ------- | ----------------- |
+| {...}   | Validation failed |
+
+That isn't very useful.
+
+A data steward wants to know exactly **why** a record failed.
+
+After this sprint, your table will look like this:
+
+| patient_id | reason                |
+| ---------- | --------------------- |
+| P002       | Invalid gender        |
+| P003       | Invalid date of birth |
+| P004       | Missing patient ID    |
+| P005       | Invalid phone number  |
+
+This is much closer to what production ETL systems do.
+
+---
+
+# Sprint 25: Store the Exact Validation Reason
+
+## Step 1. Improve the `ValidationRule` contract
+
+Open:
+
+```text
+src/validate/rules/base.py
+```
+
+Replace the abstract class with this:
+
+```python
+from abc import ABC, abstractmethod
+
+import pandas as pd
+
+
+class ValidationRule(ABC):
+    """Base class for every validation rule."""
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """Human-readable validation message."""
+
+    @abstractmethod
+    def check(self, dataframe: pd.DataFrame) -> pd.Series:
+        """
+        Return a boolean mask.
+
+        True means the row violates this rule.
+        """
+```
+
+Nothing major changes here. We simply make it clear that `name` is the message that will eventually be stored in the database.
+
+---
+
+# Step 2. Extend `ValidationResult`
+
+Open:
+
+```text
+src/validate/result.py
+```
+
+Currently it probably looks similar to:
+
+```python
+from dataclasses import dataclass
+import pandas as pd
+
+
+@dataclass
+class ValidationResult:
+    valid_data: pd.DataFrame
+    invalid_data: pd.DataFrame
+    report: dict
+```
+
+Replace it with:
+
+```python
+from dataclasses import dataclass
+
+import pandas as pd
+
+
+@dataclass
+class ValidationResult:
+    valid_data: pd.DataFrame
+    invalid_data: pd.DataFrame
+    report: dict
+
+    invalid_reasons: dict[int, list[str]]
+```
+
+Notice the new field.
+
+---
+
+## What is `invalid_reasons`?
+
+Suppose your dataframe is
+
+| Index | Patient | Gender  | DOB |
+| ----: | ------- | ------- | --- |
+|     0 | Alice   | Female  | ✔   |
+|     1 | John    | Unknown | ✔   |
+|     2 | David   | Male    | ❌  |
+
+We want to produce
+
+```python
+{
+    1: ["Invalid gender"],
+    2: ["Invalid date of birth"],
+}
+```
+
+Later:
+
+```python
+{
+    5: [
+        "Invalid gender",
+        "Phone number too short",
+    ]
+}
+```
+
+A row may violate several rules.
+
+---
+
+# Step 3. Update `DataValidator.validate()`
+
+Open:
+
+```text
+src/validate/validator.py
+```
+
+Inside `validate()`, after
+
+```python
+report = {}
+```
+
+add
+
+```python
+invalid_reasons = {}
+```
+
+---
+
+Now find the loop:
+
+```python
+for rule in self.rules:
+```
+
+Immediately after
+
+```python
+mask = rule.check(dataframe)
+```
+
+add:
+
+```python
+failed_indexes = dataframe.index[mask]
+
+for index in failed_indexes:
+    invalid_reasons.setdefault(index, []).append(rule.name)
+```
+
+This builds the dictionary of reasons.
+
+---
+
+At the bottom of the function, update the return statement.
+
+Replace
+
+```python
+return ValidationResult(
+    valid_data=valid_data,
+    invalid_data=invalid_data,
+    report=report,
+)
+```
+
+with
+
+```python
+return ValidationResult(
+    valid_data=valid_data,
+    invalid_data=invalid_data,
+    report=report,
+    invalid_reasons=invalid_reasons,
+)
+```
+
+---
+
+# Step 4. Update `etl_pipeline.py`
+
+Open:
+
+```text
+src/pipeline/etl_pipeline.py
+```
+
+Find this block:
+
+```python
+for _, row in validation.invalid_data.iterrows():
+    rejected.append(
+        RejectedRecord(
+            source_system=source_system,
+            reason="Validation failed",
+            payload=row_to_json(row),
+        )
+    )
+```
+
+Replace it with:
+
+```python
+for index, row in validation.invalid_data.iterrows():
+
+    reasons = validation.invalid_reasons.get(index, [])
+
+    rejected.append(
+        RejectedRecord(
+            source_system=source_system,
+            reason=", ".join(reasons),
+            payload=row_to_json(row),
+        )
+    )
+```
+
+Now every rejected record receives its actual reason.
+
+<details>
+    <summary><b>Full guidance</b></summary>
+
+You're very close. The good news is that your refactor into `_save_rejected_records()` was the right move. The only thing left is to update it so it uses the new `invalid_reasons` produced by the validation engine instead of the hardcoded `"Validation failed"` string.
+
+## Replace the entire `_save_rejected_records()` method
+
+Replace this:
+
+```python
+def _save_rejected_records(
+    self,
+    validation,
+    source_system: str,
+    context: PipelineContext,
+) -> None:
+    """Persist invalid records produced during validation."""
+    rejected = [
+        RejectedRecord(
+            source_system=source_system,
+            reason="Validation failed",
+            payload=row_to_json(row),
+        )
+        for _, row in validation.invalid_data.iterrows()
+    ]
+
+    if rejected:
+        repository = RejectedRecordRepository(context.session)
+        repository.save_many(rejected)
+```
+
+with this:
+
+```python
+def _save_rejected_records(
+    self,
+    validation,
+    source_system: str,
+    context: PipelineContext,
+) -> None:
+    """Persist invalid records produced during validation."""
+    rejected = []
+
+    for index, row in validation.invalid_data.iterrows():
+
+        reasons = validation.invalid_reasons.get(index, [])
+
+        rejected.append(
+            RejectedRecord(
+                source_system=source_system,
+                reason=", ".join(reasons),
+                payload=row_to_json(row),
+            )
+        )
+
+    if rejected:
+        repository = RejectedRecordRepository(context.session)
+        repository.save_many(rejected)
+```
+
+Nothing else in `run()` changes.
+
+---
+
+## An even better refactor
+
+Since we're trying to make this look like production code, I would take it one step further.
+
+The `append()` inside the loop is a bit verbose. A list comprehension is cleaner and more Pythonic.
+
+Replace the method above with:
+
+```python
+def _save_rejected_records(
+    self,
+    validation,
+    source_system: str,
+    context: PipelineContext,
+) -> None:
+    """Persist invalid records produced during validation."""
+
+    rejected = [
+        RejectedRecord(
+            source_system=source_system,
+            reason=", ".join(
+                validation.invalid_reasons.get(index, [])
+            ),
+            payload=row_to_json(row),
+        )
+        for index, row in validation.invalid_data.iterrows()
+    ]
+
+    if rejected:
+        repository = RejectedRecordRepository(context.session)
+        repository.save_many(rejected)
+```
+
+I prefer this version because:
+
+- It has fewer lines.
+- It avoids manually calling `append()`.
+- It expresses "transform every invalid row into a `RejectedRecord`" very clearly.
+
+---
+
+## I also noticed one more improvement
+
+Your `run()` method currently has:
+
+```python
+repository = ETLRunRepository(context.session)
+
+run = context.tracker.build(
+    ...
+)
+
+repository.save(run)
+```
+
+The same pattern appears again in the `except` block.
+
+That duplication is a good candidate for another private method.
+
+For example:
+
+```python
+def _save_pipeline_run(
+    self,
+    context: PipelineContext,
+    source: Path,
+    source_system: str,
+    status: str,
+    error_message: str | None = None,
+):
+    repository = ETLRunRepository(context.session)
+
+    run = context.tracker.build(
+        source_system=source_system,
+        source_file=str(source),
+        extracted=context.extracted_records,
+        loaded=context.loaded_records,
+        duration=context.timer.total_time,
+        status=status,
+        error_message=error_message,
+    )
+
+    repository.save(run)
+```
+
+Then your `run()` method becomes much shorter.
+
+Success case:
+
+```python
+self._save_pipeline_run(
+    context=context,
+    source=source,
+    source_system=source_system,
+    status="SUCCESS",
+)
+```
+
+Failure case:
+
+```python
+self._save_pipeline_run(
+    context=context,
+    source=source,
+    source_system=source_system,
+    status="FAILED",
+    error_message=str(error),
+)
+```
+
+This keeps `run()` focused on orchestrating the ETL workflow rather than handling persistence details.
+
+At this point, your `ETLPipeline` is starting to look like a real orchestration service, with each helper method responsible for one stage of the pipeline. That's exactly the direction you want before moving on to the `PhoneNumberRule` and additional validation rules.
+
+</details>
+
+---
+
+# Step 5. Test
+
+Use your existing CSV:
+
+```csv
+Patient ID,Name,Gender,DOB,Phone,District
+P001,Alice,Female,1999-01-15,0788,Gasabo
+P002,John,Unknown,1999-02-20,0788,Kicukiro
+P003,David,Male,,0788,Huye
+```
+
+Expected `rejected_records`:
+
+| patient_id | reason                |
+| ---------- | --------------------- |
+| P002       | Invalid gender        |
+| P003       | Invalid date of birth |
+
+Later, when we add phone validation, you should see:
+
+| patient_id | reason                                                     |
+| ---------- | ---------------------------------------------------------- |
+| P002       | Invalid gender, Phone number must contain 10 digits        |
+| P003       | Invalid date of birth, Phone number must contain 10 digits |
+
+No changes to the pipeline will be needed. The rule engine handles it automatically.
+
+---
+
+# Step 6. Add a Test
+
+Open:
+
+```text
+tests/test_validator.py
+```
+
+After your existing assertions, add:
+
+```python
+assert result.invalid_reasons[1] == ["Invalid gender"]
+assert result.invalid_reasons[2] == ["Invalid date of birth"]
+```
+
+This verifies that the validator reports the exact reason for each rejected row.
+
+Run:
+
+```bash
+pytest
+```
+
+Everything should still pass.
+
+<details>
+    <summary><b>More clarity</b></summary>
+
+This is actually a good sign. Your validation engine is working correctly. The problem is with the test expectations, not the validator.
+
+Let's walk through it.
+
+## Why the test is failing
+
+Your test data is:
+
+```python
+dataframe = pd.DataFrame(
+    {
+        "patient_id": ["P001", None],
+        "gender": ["Male", "Unknown"],
+        "date_of_birth": [
+            "1999-01-15",
+            None,
+        ],
+    }
+)
+```
+
+This becomes:
+
+| Index | patient_id | gender  | date_of_birth |
+| ----: | ---------- | ------- | ------------- |
+|     0 | P001       | Male    | 1999-01-15    |
+|     1 | None       | Unknown | NaT           |
+
+Now let's evaluate every rule.
+
+### PatientIdRule
+
+```python
+return dataframe["patient_id"].isna()
+```
+
+Result:
+
+```text
+False
+True
+```
+
+---
+
+### GenderRule
+
+```python
+return ~dataframe["gender"].isin(["Male", "Female"])
+```
+
+Result:
+
+```text
+False
+True
+```
+
+---
+
+### DateOfBirthRule
+
+```python
+return dataframe["date_of_birth"].isna()
+```
+
+Result:
+
+```text
+False
+True
+```
+
+---
+
+All three rules fail on the same row.
+
+So your validator correctly builds:
+
+```python
+result.invalid_reasons
+```
+
+as
+
+```python
+{
+    1: [
+        "Missing patient ID",
+        "Invalid gender",
+        "Invalid date of birth",
+    ]
+}
+```
+
+That is exactly what we designed it to do.
+
+---
+
+## Why your assertion fails
+
+You wrote:
+
+```python
+assert result.invalid_reasons[1] == ["Invalid gender"]
+```
+
+But the actual value is
+
+```python
+[
+    "Missing patient ID",
+    "Invalid gender",
+    "Invalid date of birth",
+]
+```
+
+Those aren't equal, so pytest fails.
+
+---
+
+# Option 1 (Recommended)
+
+Check the complete list.
+
+Replace:
+
+```python
+assert result.invalid_reasons[1] == ["Invalid gender"]
+assert result.invalid_reasons[2] == ["Invalid date of birth"]
+```
+
+with:
+
+```python
+assert result.invalid_reasons[1] == [
+    "Missing patient ID",
+    "Invalid gender",
+    "Invalid date of birth",
+]
+```
+
+Also notice something else:
+
+There is **no index 2**.
+
+Your DataFrame only has rows:
+
+```text
+0
+1
+```
+
+So this assertion is incorrect:
+
+```python
+assert result.invalid_reasons[2] == ...
+```
+
+There is no row with index `2`.
+
+---
+
+# Option 2 (Even Better)
+
+Instead of checking the entire list, check that each expected reason is present.
+
+```python
+reasons = result.invalid_reasons[1]
+
+assert "Missing patient ID" in reasons
+assert "Invalid gender" in reasons
+assert "Invalid date of birth" in reasons
+```
+
+I actually prefer this approach because it makes the test less brittle. If you later add another validation rule, such as `PhoneNumberRule`, the test will still pass as long as those three reasons are present.
+
+---
+
+# Even Better Test Data
+
+Right now, one row violates every rule.
+
+That's not ideal because you're testing several things at once.
+
+I'd rewrite the test data like this:
+
+```python
+dataframe = pd.DataFrame(
+    {
+        "patient_id": [
+            "P001",
+            None,
+            "P003",
+            "P004",
+        ],
+        "gender": [
+            "Male",
+            "Male",
+            "Unknown",
+            "Female",
+        ],
+        "date_of_birth": [
+            "1999-01-15",
+            "2000-01-01",
+            "1998-05-10",
+            None,
+        ],
+    }
+)
+```
+
+Now each row has exactly one problem:
+
+| Index | Problem               |
+| ----: | --------------------- |
+|     0 | Valid                 |
+|     1 | Missing patient ID    |
+|     2 | Invalid gender        |
+|     3 | Invalid date of birth |
+
+Then your assertions become much clearer:
+
+```python
+assert result.invalid_reasons[1] == ["Missing patient ID"]
+assert result.invalid_reasons[2] == ["Invalid gender"]
+assert result.invalid_reasons[3] == ["Invalid date of birth"]
+```
+
+I recommend this second dataset because each test case isolates a single validation rule. That's a common testing practice and makes failures much easier to diagnose.
+
+---
+
+<details>
+    <summary><b>Refined one</b></summary>
+
+Almost. There's one assertion that also needs to change.
+
+Your new dataset has **4 rows**:
+
+| Index | Status                |
+| ----: | --------------------- |
+|     0 | Valid                 |
+|     1 | Missing patient ID    |
+|     2 | Invalid gender        |
+|     3 | Invalid date of birth |
+
+That means:
+
+- Valid rows = **1** ✅
+- Invalid rows = **3**, not **1**.
+
+So this assertion:
+
+```python
+assert len(result.invalid_data) == 1
+```
+
+will fail.
+
+## I would write the test like this
+
+```python
+import pandas as pd
+
+from src.validate.validator import DataValidator
+
+
+def test_validation_counts():
+    dataframe = pd.DataFrame(
+        {
+            "patient_id": [
+                "P001",
+                None,
+                "P003",
+                "P004",
+            ],
+            "gender": [
+                "Male",
+                "Male",
+                "Unknown",
+                "Female",
+            ],
+            "date_of_birth": [
+                "1999-01-15",
+                "2000-01-01",
+                "1998-05-10",
+                None,
+            ],
+        }
+    )
+
+    dataframe["date_of_birth"] = pd.to_datetime(
+        dataframe["date_of_birth"],
+        errors="coerce",
+    )
+
+    validator = DataValidator()
+
+    result = validator.validate(dataframe)
+
+    assert result.report["Missing patient ID"] == 1
+    assert result.report["Invalid gender"] == 1
+    assert result.report["Invalid date of birth"] == 1
+
+    assert len(result.valid_data) == 1
+    assert len(result.invalid_data) == 3
+
+    assert result.invalid_reasons[1] == [
+        "Missing patient ID",
+    ]
+
+    assert result.invalid_reasons[2] == [
+        "Invalid gender",
+    ]
+
+    assert result.invalid_reasons[3] == [
+        "Invalid date of birth",
+    ]
+```
+
+## Why I prefer this test
+
+This is a much stronger unit test because each invalid row tests exactly one rule.
+
+Previously, one row violated three rules at once:
+
+| Row | Missing ID | Invalid Gender | Invalid DOB |
+| --- | ---------- | -------------- | ----------- |
+| 1   | ✅         | ✅             | ✅          |
+
+If the test failed, you had to investigate which rule caused it.
+
+Now each row has a single responsibility:
+
+| Row | What it tests         |
+| --- | --------------------- |
+| 0   | Valid record          |
+| 1   | Missing patient ID    |
+| 2   | Invalid gender        |
+| 3   | Invalid date of birth |
+
+This makes failures much easier to understand and maintain.
+
+### One small improvement
+
+I would also add these assertions to verify that the validator splits the data correctly:
+
+```python
+assert result.valid_data.iloc[0]["patient_id"] == "P001"
+
+assert set(result.invalid_data["patient_id"].fillna("MISSING")) == {
+    "MISSING",
+    "P003",
+    "P004",
+}
+```
+
+These assertions confirm not only the counts but also that the correct records ended up in the valid and invalid datasets. That's the sort of detail that makes unit tests more robust and helps catch regressions if the validation logic changes later.
+
+</details>
+
+</details>
+
+---
+
+## Why this matters
+
+At this point, you've built a validation engine that separates concerns cleanly:
+
+- Rules decide **whether** a row is valid.
+- The validator aggregates results.
+- The pipeline stores rejected rows.
+- The database records exactly **why** each row failed.
+
+That's a solid design and one you'd be comfortable explaining in an interview.
+
+### Next Sprint
+
+We'll implement `PhoneNumberRule`, including normalization and Rwanda-specific validation. That will demonstrate how easily new validation rules plug into the engine without changing the validator's core logic.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-26</b></summary>
+
+Perfect. I think this is the best next sprint because it completes one of the biggest missing pieces in our data quality engine.
+
+After this sprint, your validator will start looking much more like what you'd find in a real health information system.
+
+---
+
+# Sprint 26: Phone Number Validation
+
+## Goal
+
+Introduce a dedicated `PhoneNumberRule`.
+
+After this sprint, we'll validate:
+
+- Missing phone number
+- Too short
+- Too long
+- Invalid characters
+- Rwanda phone number format
+
+We'll also produce meaningful rejection reasons like:
+
+```text
+Invalid phone number
+```
+
+Later we'll make the message even more specific ("Phone number too short", etc.).
+
+---
+
+# Step 1. Create the rule
+
+Create:
+
+```text
+src/validate/rules/phone.py
+```
+
+Add:
+
+```python
+import pandas as pd
+
+from src.validate.rules.base import ValidationRule
+
+
+class PhoneNumberRule(ValidationRule):
+    """Validates Rwanda phone numbers."""
+
+    @property
+    def name(self) -> str:
+        return "Invalid phone number"
+
+    def check(
+        self,
+        dataframe: pd.DataFrame,
+    ) -> pd.Series:
+
+        phone = dataframe["phone_number"].fillna("")
+
+        return ~phone.str.fullmatch(
+            r"(07\d{8}|2507\d{8})"
+        )
+```
+
+---
+
+## Why this regex?
+
+We want to accept both formats.
+
+Local format
+
+```text
+0788123456
+```
+
+International format
+
+```text
+250788123456
+```
+
+The regex
+
+```text
+07\d{8}
+```
+
+means
+
+```text
+07
+
++
+
+8 digits
+```
+
+Example
+
+```text
+0788123456
+```
+
+Exactly 10 digits.
+
+---
+
+Second format
+
+```text
+2507\d{8}
+```
+
+means
+
+```text
+2507
+
++
+
+8 digits
+```
+
+Example
+
+```text
+250788123456
+```
+
+Exactly 12 digits.
+
+---
+
+# Step 2. Register the rule
+
+Open
+
+```text
+src/validate/validator.py
+```
+
+Import
+
+```python
+from src.validate.rules.phone import PhoneNumberRule
+```
+
+Then update
+
+```python
+self.rules = [
+```
+
+to
+
+```python
+self.rules = [
+    PatientIdRule(),
+    GenderRule(),
+    DateOfBirthRule(),
+    PhoneNumberRule(),
+]
+```
+
+Done.
+
+No other code changes.
+
+That's exactly why we built the rule engine.
+
+---
+
+# Step 3. Update the validator test
+
+Open
+
+```text
+tests/test_validator.py
+```
+
+We'll improve the test data.
+
+Replace the dataframe with:
+
+```python
+dataframe = pd.DataFrame(
+    {
+        "patient_id": [
+            "P001",
+            None,
+            "P003",
+            "P004",
+            "P005",
+        ],
+        "gender": [
+            "Male",
+            "Male",
+            "Unknown",
+            "Female",
+            "Female",
+        ],
+        "date_of_birth": [
+            "1999-01-15",
+            "2000-01-01",
+            "1998-05-10",
+            None,
+            "1995-06-01",
+        ],
+        "phone_number": [
+            "0788123456",
+            "0788123456",
+            "0788123456",
+            "0788123456",
+            "12345",
+        ],
+    }
+)
+```
+
+Now every rule has exactly one failing row.
+
+---
+
+# Step 4. Update assertions
+
+Add
+
+```python
+assert result.report["Invalid phone number"] == 1
+```
+
+Update
+
+```python
+assert len(result.invalid_data) == 4
+```
+
+because now four records are invalid.
+
+Then add
+
+```python
+assert result.invalid_reasons[4] == [
+    "Invalid phone number",
+]
+```
+
+---
+
+# Step 5. Test the pipeline
+
+Create a CSV like this:
+
+```csv
+Patient ID,Name,Gender,DOB,Phone,District
+P001,Alice,Female,1999-01-15,0788123456,Gasabo
+P002,John,Male,1999-02-20,250788123456,Kicukiro
+P003,David,Male,2000-03-15,12345,Huye
+P004,Eric,Female,1998-01-01,07ABC12345,Musanze
+P005,Jane,Female,1997-06-12,,Rubavu
+```
+
+Expected results:
+
+| Patient | Result   |
+| ------- | -------- |
+| P001    | Valid    |
+| P002    | Valid    |
+| P003    | Rejected |
+| P004    | Rejected |
+| P005    | Rejected |
+
+The rejected records table should contain:
+
+| Patient | Reason               |
+| ------- | -------------------- |
+| P003    | Invalid phone number |
+| P004    | Invalid phone number |
+| P005    | Invalid phone number |
+
+---
+
+# What we've achieved
+
+Notice how little we changed:
+
+- One new class.
+- One import.
+- One line in `self.rules`.
+
+Everything else worked automatically.
+
+That's exactly what we wanted when we refactored to a rule engine.
+
+---
+
+# Sprint 27 Preview
+
+The next sprint will make the validator even smarter.
+
+Instead of:
+
+```text
+Invalid phone number
+```
+
+we'll identify the exact cause:
+
+```text
+Phone number is missing
+```
+
+```text
+Phone number contains letters
+```
+
+```text
+Phone number too short
+```
+
+```text
+Phone number too long
+```
+
+```text
+Invalid Rwanda prefix
+```
+
+This is the kind of feedback data stewards rely on to correct records efficiently. It also demonstrates a more advanced validation design because each rejected record carries precise, actionable information instead of a generic error.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-27</b></summary>
+
+Excellent. From this point onward, we're entering what I'd call the "Senior ETL Engineer" part of the project. The basic pipeline is complete. The remaining sprints focus on robustness, maintainability, observability, and production readiness.
+
+The next thing I'd improve isn't adding more validation rules. It's improving how those rules work.
+
+---
+
+# Sprint 27: Rich Validation Results
+
+## Current situation
+
+Right now every rule only returns a boolean mask.
+
+For example:
+
+```python
+return dataframe["phone_number"].isna()
+```
+
+or
+
+```python
+return ~phone.str.fullmatch(...)
+```
+
+The problem is that a boolean only tells us **whether** the row failed.
+
+It doesn't tell us **why**.
+
+---
+
+## Our goal
+
+Instead of this:
+
+```text
+PhoneNumberRule
+
+↓
+
+False
+True
+False
+True
+```
+
+we want something closer to:
+
+| Row | Error                         |
+| --- | ----------------------------- |
+| 0   | None                          |
+| 1   | Phone number too short        |
+| 2   | None                          |
+| 3   | Phone number contains letters |
+
+Notice how much richer this information is.
+
+---
+
+# Step 1. Create a ValidationIssue model
+
+Create a new file:
+
+```text
+src/validate/issue.py
+```
+
+Add:
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class ValidationIssue:
+    """Represents a single validation failure."""
+
+    row_index: int
+    rule: str
+    message: str
+```
+
+---
+
+## Why this class?
+
+Currently we store:
+
+```python
+{
+    3: [
+        "Invalid gender",
+        "Invalid phone number",
+    ]
+}
+```
+
+Instead we'll store objects:
+
+```python
+ValidationIssue(
+    row_index=3,
+    rule="PhoneNumberRule",
+    message="Phone number too short",
+)
+```
+
+This gives us much more flexibility.
+
+---
+
+# Step 2. Create a richer result model
+
+Open:
+
+```text
+src/validate/result.py
+```
+
+Currently:
+
+```python
+@dataclass
+class ValidationResult:
+    valid_data: pd.DataFrame
+    invalid_data: pd.DataFrame
+    report: dict
+    invalid_reasons: dict
+```
+
+Replace with:
+
+```python
+from dataclasses import dataclass
+
+import pandas as pd
+
+from src.validate.issue import ValidationIssue
+
+
+@dataclass(slots=True)
+class ValidationResult:
+    valid_data: pd.DataFrame
+    invalid_data: pd.DataFrame
+    report: dict[str, int]
+    issues: list[ValidationIssue]
+```
+
+Notice:
+
+We no longer need
+
+```python
+invalid_reasons
+```
+
+Everything will come from
+
+```python
+issues
+```
+
+---
+
+# Step 3. Update ValidationRule
+
+Open
+
+```text
+src/validate/rules/base.py
+```
+
+Add a new method:
+
+```python
+def build_issue(
+    self,
+    row_index: int,
+):
+    from src.validate.issue import ValidationIssue
+
+    return ValidationIssue(
+        row_index=row_index,
+        rule=self.__class__.__name__,
+        message=self.name,
+    )
+```
+
+Every rule now knows how to create its own issue.
+
+---
+
+# Step 4. Refactor DataValidator
+
+Currently:
+
+```python
+invalid_reasons = {}
+```
+
+Replace it with:
+
+```python
+issues = []
+```
+
+---
+
+Inside your rule loop replace:
+
+```python
+failed_indexes = dataframe.index[mask]
+
+for index in failed_indexes:
+    invalid_reasons.setdefault(index, []).append(rule.name)
+```
+
+with
+
+```python
+failed_indexes = dataframe.index[mask]
+
+for index in failed_indexes:
+    issues.append(
+        rule.build_issue(index)
+    )
+```
+
+---
+
+Return
+
+```python
+ValidationResult(
+    valid_data=valid_data,
+    invalid_data=invalid_data,
+    report=report,
+    issues=issues,
+)
+```
+
+---
+
+# Step 5. Update ETLPipeline
+
+Replace
+
+```python
+validation.invalid_reasons
+```
+
+with
+
+```python
+validation.issues
+```
+
+Build a lookup:
+
+```python
+issues_by_row = {}
+
+for issue in validation.issues:
+    issues_by_row.setdefault(
+        issue.row_index,
+        [],
+    ).append(issue.message)
+```
+
+Then continue creating `RejectedRecord` objects exactly as before:
+
+```python
+reason=", ".join(...)
+```
+
+Nothing changes in the database schema.
+
+<details>
+    <summary><b>More Clarity...</b></summary>
+
+You're very close. The only reason this no longer works is because `validation.issues` is **not a dictionary anymore**.
+
+Previously, you had something like:
+
+```python
+validation.invalid_reasons = {
+    1: ["Invalid gender"],
+    3: ["Invalid phone number"],
+}
+```
+
+So this worked:
+
+```python
+validation.invalid_reasons.get(index, [])
+```
+
+Now you've refactored to:
+
+```python
+validation.issues
+```
+
+which is a list of `ValidationIssue` objects:
+
+```python
+[
+    ValidationIssue(
+        row_index=1,
+        rule="GenderRule",
+        message="Invalid gender",
+    ),
+    ValidationIssue(
+        row_index=3,
+        rule="PhoneNumberRule",
+        message="Invalid phone number",
+    ),
+]
+```
+
+A list doesn't have a `.get()` method, so we first need to convert it into a lookup dictionary.
+
+---
+
+# Step 1. Open `_save_rejected_records()`
+
+Currently you have:
+
+```python
+def _save_rejected_records(
+    self,
+    validation,
+    source_system: str,
+    context: PipelineContext,
+) -> None:
+```
+
+Leave the method signature exactly as it is.
+
+---
+
+# Step 2. Build the lookup
+
+Immediately after the docstring, before creating `rejected`, add:
+
+```python
+issues_by_row = {}
+
+for issue in validation.issues:
+    issues_by_row.setdefault(
+        issue.row_index,
+        [],
+    ).append(issue.message)
+```
+
+Your method now starts like this:
+
+```python
+def _save_rejected_records(
+    self,
+    validation,
+    source_system: str,
+    context: PipelineContext,
+) -> None:
+    """Persist invalid records produced during validation."""
+
+    issues_by_row = {}
+
+    for issue in validation.issues:
+        issues_by_row.setdefault(
+            issue.row_index,
+            [],
+        ).append(issue.message)
+```
+
+---
+
+# Step 3. Update the list comprehension
+
+Right now you have:
+
+```python
+reason=", ".join(
+    validation.issues.get(index, [])
+),
+```
+
+Replace only that line with:
+
+```python
+reason=", ".join(
+    issues_by_row.get(index, [])
+),
+```
+
+Nothing else changes.
+
+So the entire list comprehension becomes:
+
+```python
+rejected = [
+    RejectedRecord(
+        source_system=source_system,
+        reason=", ".join(
+            issues_by_row.get(index, [])
+        ),
+        payload=row_to_json(row),
+    )
+    for index, row in validation.invalid_data.iterrows()
+]
+```
+
+---
+
+# Step 4. What happens now?
+
+Suppose your validator produced these issues:
+
+```python
+[
+    ValidationIssue(
+        row_index=2,
+        message="Invalid gender",
+        rule="GenderRule",
+    ),
+    ValidationIssue(
+        row_index=2,
+        message="Invalid phone number",
+        rule="PhoneNumberRule",
+    ),
+    ValidationIssue(
+        row_index=4,
+        message="Missing patient ID",
+        rule="PatientIdRule",
+    ),
+]
+```
+
+The lookup becomes:
+
+```python
+issues_by_row = {
+    2: [
+        "Invalid gender",
+        "Invalid phone number",
+    ],
+    4: [
+        "Missing patient ID",
+    ],
+}
+```
+
+Then when the comprehension reaches:
+
+```python
+index = 2
+```
+
+it generates:
+
+```python
+RejectedRecord(
+    reason="Invalid gender, Invalid phone number",
+)
+```
+
+When it reaches:
+
+```python
+index = 4
+```
+
+it generates:
+
+```python
+RejectedRecord(
+    reason="Missing patient ID",
+)
+```
+
+Exactly what we want.
+
+---
+
+# Why not search the list every time?
+
+You might wonder why we don't do something like:
+
+```python
+[
+    issue.message
+    for issue in validation.issues
+    if issue.row_index == index
+]
+```
+
+inside the loop.
+
+That would work, but it would repeatedly scan the entire `validation.issues` list for every invalid row.
+
+If there are:
+
+- 10,000 invalid rows
+- 20,000 validation issues
+
+you'd end up scanning those 20,000 issues thousands of times.
+
+By building `issues_by_row` once, the pipeline does a single pass through the issues and then performs fast dictionary lookups. This approach scales much better for large ETL jobs.
+
+I would keep the lookup exactly as shown because it's the pattern you'll commonly see in production data engineering codebases.
+
+</details>
+
+---
+
+## Why is this better?
+
+Suppose next month we want to save:
+
+- severity
+- validation rule
+- category
+- field name
+- remediation
+
+We simply expand `ValidationIssue`.
+
+We don't touch the validator.
+
+---
+
+Example:
+
+```python
+ValidationIssue(
+    row_index=15,
+    rule="PhoneNumberRule",
+    message="Phone number too short",
+)
+```
+
+Later:
+
+```python
+ValidationIssue(
+    row_index=15,
+    rule="PhoneNumberRule",
+    field="phone_number",
+    severity="WARNING",
+    message="Phone number too short",
+    suggestion="Expected 10 digits.",
+)
+```
+
+The architecture already supports it.
+
+---
+
+# Why I'm choosing this sprint before more rules
+
+Many tutorials keep adding validation rules until the validator becomes difficult to maintain.
+
+We're doing the opposite.
+
+We're strengthening the architecture first so that adding the next 10 or 20 rules is straightforward and keeps the codebase clean.
+
+After this sprint, the remaining work becomes much easier.
+
+## Sprint 28
+
+We'll implement a reusable **DuplicatePatientIdRule**, which detects duplicate IDs within the incoming dataset before loading. That's a common requirement in production ETL pipelines and a valuable topic to discuss in interviews because it distinguishes file-level validation from database-level conflict handling.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-28</b></summary>
+
+Excellent. This is one of the most important validation rules you'll build. In fact, if I were interviewing someone for a Python ETL role and they mentioned this project, I'd almost certainly ask how they handled duplicate records.
+
+There are two different kinds of duplicates that ETL engineers deal with:
+
+1. **Duplicates inside the incoming file** (our next sprint)
+2. **Duplicates already in the database** (which we've already handled using PostgreSQL upserts)
+
+Many junior developers confuse these two. By implementing both, you'll have a strong interview answer.
+
+---
+
+# Sprint 28: DuplicatePatientIdRule
+
+## Goal
+
+Reject duplicate patient IDs that appear in the same source file before loading.
+
+For example:
+
+| patient_id | name  |
+| ---------- | ----- |
+| P001       | Alice |
+| P002       | John  |
+| P001       | David |
+
+Even though PostgreSQL upsert would overwrite the first `P001`, we don't want that.
+
+We want both rows rejected because the source file itself is inconsistent.
+
+---
+
+# Step 1. Create the rule
+
+Create:
+
+```text
+src/validate/rules/duplicate_patient.py
+```
+
+Add:
+
+```python
+import pandas as pd
+
+from src.validate.rules.base import ValidationRule
+
+
+class DuplicatePatientIdRule(ValidationRule):
+    """Detect duplicate patient IDs within the incoming dataset."""
+
+    @property
+    def name(self) -> str:
+        return "Duplicate patient ID"
+
+    def check(
+        self,
+        dataframe: pd.DataFrame,
+    ) -> pd.Series:
+        return dataframe["patient_id"].duplicated(
+            keep=False,
+        )
+```
+
+---
+
+## Why `keep=False`?
+
+Pandas gives us three options.
+
+### Example
+
+| Row | Patient ID |
+| --: | ---------- |
+|   0 | P001       |
+|   1 | P002       |
+|   2 | P001       |
+
+### `keep="first"`
+
+```python
+duplicated()
+```
+
+Result:
+
+```text
+False
+False
+True
+```
+
+Only the second occurrence is marked.
+
+---
+
+### `keep="last"`
+
+```python
+duplicated(keep="last")
+```
+
+Result:
+
+```text
+True
+False
+False
+```
+
+Only the first occurrence is marked.
+
+---
+
+### `keep=False`
+
+```python
+duplicated(keep=False)
+```
+
+Result:
+
+```text
+True
+False
+True
+```
+
+Both records are marked as invalid.
+
+This is exactly what we want in ETL.
+
+---
+
+# Step 2. Register the rule
+
+Open:
+
+```text
+src/validate/validator.py
+```
+
+Import:
+
+```python
+from src.validate.rules.duplicate_patient import DuplicatePatientIdRule
+```
+
+Then update your rules list:
+
+```python
+self.rules = [
+    PatientIdRule(),
+    DuplicatePatientIdRule(),
+    GenderRule(),
+    DateOfBirthRule(),
+    PhoneNumberRule(),
+]
+```
+
+I recommend putting it immediately after `PatientIdRule` because duplicate checking only makes sense if a patient ID exists.
+
+---
+
+# Step 3. Update the report test
+
+Open:
+
+```text
+tests/test_validator.py
+```
+
+Modify the dataframe:
+
+```python
+"patient_id": [
+    "P001",
+    None,
+    "P003",
+    "P004",
+    "P001",
+],
+```
+
+Notice what happened:
+
+Row 0
+
+```text
+P001
+```
+
+Row 4
+
+```text
+P001
+```
+
+Now the validator should reject both.
+
+---
+
+# Step 4. Update expectations
+
+Since we introduced one duplicate pair:
+
+```python
+assert result.report["Duplicate patient ID"] == 2
+```
+
+Notice:
+
+Not 1.
+
+There are **two invalid rows**.
+
+---
+
+# Step 5. Update valid/invalid counts
+
+Previously:
+
+```python
+assert len(result.valid_data) == 1
+```
+
+Now:
+
+Row 0 is invalid.
+
+Row 4 is invalid.
+
+Only rows 1, 2 and 3 were already invalid.
+
+That means:
+
+```python
+assert len(result.valid_data) == 0
+assert len(result.invalid_data) == 5
+```
+
+Every row now violates at least one rule.
+
+---
+
+# Step 6. Update issue assertions
+
+Because row 0 now has a duplicate:
+
+```python
+assert issues_by_row[0] == [
+    "Duplicate patient ID",
+]
+```
+
+Row 4 now has two problems:
+
+- Duplicate patient ID
+- Invalid phone number
+
+So write:
+
+```python
+assert issues_by_row[4] == [
+    "Duplicate patient ID",
+    "Invalid phone number",
+]
+```
+
+Notice something interesting.
+
+Our validator naturally accumulates multiple issues for the same row without any changes to its core logic. That's the advantage of the `ValidationIssue` model we introduced earlier.
+
+---
+
+# Step 7. Test with a CSV
+
+Use this sample:
+
+```csv
+Patient ID,Name,Gender,DOB,Phone,District
+P001,Alice,Female,1999-01-15,0788123456,Gasabo
+P002,John,Male,1999-02-20,250788123456,Kicukiro
+P001,David,Male,1998-03-12,0788555666,Huye
+P004,Eric,Female,1998-01-01,12345,Musanze
+```
+
+Expected outcome:
+
+| Patient ID   | Status   | Reason               |
+| ------------ | -------- | -------------------- |
+| P001 (Alice) | Rejected | Duplicate patient ID |
+| P002         | Loaded   | Valid                |
+| P001 (David) | Rejected | Duplicate patient ID |
+| P004         | Rejected | Invalid phone number |
+
+Only one record reaches PostgreSQL.
+
+---
+
+# Step 8. Why this matters in production
+
+Imagine a hospital exports today's patients:
+
+```text
+P1001
+P1002
+P1001
+```
+
+If you rely only on PostgreSQL upserts:
+
+- The first `P1001` is inserted.
+- The second `P1001` updates it.
+
+You've silently lost one version of the data.
+
+By rejecting duplicate IDs before loading, you force the source system owner to correct the file instead of masking a data quality issue.
+
+---
+
+## What comes next
+
+After this sprint, the validation engine will cover many of the most common production checks:
+
+- ✅ Missing patient ID
+- ✅ Duplicate patient ID
+- ✅ Invalid gender
+- ✅ Invalid date of birth
+- ✅ Invalid phone number
+- ✅ Multiple validation issues per record
+- ✅ Valid and rejected record separation
+- ✅ Rejected record persistence
+- ✅ Execution history tracking
+
+The next major milestone will shift from **data validation** to **pipeline orchestration**, where we'll introduce configuration-driven pipelines, multiple source systems, scheduling with Airflow, and production monitoring. Those are the topics that align closely with the ETL responsibilities described in the job you're targeting.
+
+</details>
+
+<br/><hr/><br/>
+
+<details>
+    <summary><b>Sprint-29</b></summary>
+
+Yes. We should continue with Sprint 29.
+
+At this point, your validation layer is strong enough to stop adding individual validation rules for a moment. The next step should move the project toward orchestration and operational flexibility.
+
+Sprint 29: Configuration-Driven Pipeline Orchestration
+
+The goal is to stop hard-coding source-specific behavior inside `main.py` and make the pipeline driven by configuration.
+
+Right now, you have this:
+
+```python
+pipeline.run(
+    source=Path("data/raw/hospital_a/patients.csv"),
+    source_system="hospital_a",
+)
+```
+
+That works, but a production integration platform should support something closer to:
+
+```text
+Configuration
+     ↓
+Pipeline
+     ↓
+Source system
+     ↓
+Extractor
+     ↓
+Transformation
+     ↓
+Validation
+     ↓
+Loading
+     ↓
+Monitoring
+```
+
+This prepares us for the next stages:
+
+```text
+Sprint 29 → Configuration-driven orchestration
+Sprint 30 → Multiple source systems
+Sprint 31 → Airflow scheduling
+Sprint 32 → Docker / production environment
+Sprint 33 → Monitoring and operational improvements
+Sprint 34 → Final documentation / portfolio polish
+```
+
+We will keep the commits small so you understand why every change exists.
+
+## Sprint 29, Step 1: Create configuration structure
+
+First, we need a central configuration describing each source system.
+
+Create:
+
+```text
+config/
+└── sources.yaml
+```
+
+Your project should now look roughly like:
+
+```text
+healthcare-data-integration-etl/
+│
+├── config/
+│   └── sources.yaml
+│
+├── data/
+│   └── raw/
+│       ├── hospital_a/
+│       └── hospital_b/
+│
+├── src/
+│   ├── database/
+│   ├── extract/
+│   ├── load/
+│   ├── logging/
+│   ├── monitoring/
+│   ├── pipeline/
+│   ├── profiling/
+│   ├── transform/
+│   ├── utils/
+│   └── validate/
+│
+├── tests/
+├── main.py
+├── requirements.txt
+└── README.md
+```
+
+## Step 1.1: Install PyYAML
+
+From your activated virtual environment:
+
+```powershell
+pip install PyYAML
+```
+
+Then update your dependency file:
+
+```powershell
+pip freeze > requirements.txt
+```
+
+Do not worry about the exact version manually. Your environment will record the installed version.
+
+## Step 1.2: Create `config/sources.yaml`
+
+Add:
+
+```yaml
+sources:
+  hospital_a:
+    type: csv
+    path: data/raw/hospital_a/patients.csv
+
+  hospital_b:
+    type: xlsx
+    path: data/raw/hospital_b/patients.xlsx
+```
+
+This is our first important architectural change.
+
+Previously:
+
+```python
+source=Path("data/raw/hospital_a/patients.csv")
+source_system="hospital_a"
+```
+
+The source details were inside application code.
+
+Now:
+
+```yaml
+hospital_a:
+  type: csv
+  path: data/raw/hospital_a/patients.csv
+```
+
+The source details live in configuration.
+
+This gives you a clean separation:
+
+```text
+Application code
+        ↓
+Configuration
+        ↓
+Source systems
+```
+
+That matters in an ETL environment because adding another source should require little or no modification to the pipeline itself.
+
+## Step 1.3: Create a configuration loader
+
+Create:
+
+```text
+src/config/
+└── loader.py
+```
+
+Add:
+
+```python
+from pathlib import Path
+
+import yaml
+
+
+class SourceConfigLoader:
+    """Loads ETL source configuration from YAML."""
+
+    def __init__(self, config_path: Path):
+        self.config_path = config_path
+
+    def load(self) -> dict:
+        with self.config_path.open("r", encoding="utf-8") as file:
+            return yaml.safe_load(file)
+
+    def get_source(self, source_system: str) -> dict:
+        config = self.load()
+
+        sources = config.get("sources", {})
+
+        if source_system not in sources:
+            raise ValueError(
+                f"Unknown source system: {source_system}"
+            )
+
+        return sources[source_system]
+```
+
+Also create:
+
+```text
+src/config/__init__.py
+```
+
+It can remain empty.
+
+## What this class does
+
+When you write:
+
+```python
+loader = SourceConfigLoader(
+    Path("config/sources.yaml")
+)
+```
+
+and:
+
+```python
+source = loader.get_source("hospital_a")
+```
+
+you should receive:
+
+```python
+{
+    "type": "csv",
+    "path": "data/raw/hospital_a/patients.csv"
+}
+```
+
+The important concept here is configuration-driven behavior.
+
+Your pipeline no longer needs to know:
+
+```text
+Hospital A uses CSV
+Hospital B uses Excel
+Hospital C uses JSON
+```
+
+The configuration knows.
+
+The pipeline only knows:
+
+```text
+Give me the configuration for this source system.
+```
+
+## Step 1.4: Test the configuration loader
+
+Before touching `ETLPipeline`, create:
+
+```text
+tests/test_config_loader.py
+```
+
+Add:
+
+```python
+from pathlib import Path
+
+from src.config.loader import SourceConfigLoader
+
+
+def test_load_hospital_source():
+    loader = SourceConfigLoader(
+        Path("config/sources.yaml")
+    )
+
+    source = loader.get_source("hospital_a")
+
+    assert source["type"] == "csv"
+    assert source["path"] == "data/raw/hospital_a/patients.csv"
+```
+
+Run:
+
+```powershell
+pytest
+```
+
+You should now have:
+
+```text
+tests\test_cleaner.py
+tests\test_standardizer.py
+tests\test_validator.py
+tests\test_config_loader.py
+```
+
+with all tests passing.
+
+---
+
+## What you should understand before we continue
+
+You should be able to explain these concepts in an interview:
+
+Question:
+
+"Why did you introduce YAML configuration?"
+
+Good answer:
+
+> I wanted to separate source-specific configuration from the ETL application logic. The pipeline should not require code changes whenever a new source system or input location is introduced. Source systems are defined in YAML and loaded through a reusable configuration component.
+
+Question:
+
+"Why is this useful for ETL?"
+
+Answer:
+
+> ETL environments often integrate multiple systems with different file formats, paths, and configurations. Centralizing those settings makes the pipeline easier to maintain and extend.
+
+Question:
+
+"What problem existed before?"
+
+Answer:
+
+> The source path and source system were hard-coded in `main.py`. Configuration-driven execution removes that coupling.
+
+Question:
+
+"Why YAML?"
+
+Answer:
+
+> YAML provides a human-readable configuration format suitable for source definitions and pipeline settings. Python loads it into dictionaries, which the application can validate and consume.
+
+One important point: we are deliberately not jumping straight into Airflow.
+
+Airflow should orchestrate a pipeline that already has a clean configuration boundary. Building orchestration first would hide architectural problems instead of teaching you how to solve them.
+
+So our progression is:
+
+```text
+Hard-coded source
+       ↓
+Configuration-driven source
+       ↓
+Multiple source systems
+       ↓
+Reusable pipeline execution
+       ↓
+Airflow DAG
+       ↓
+Scheduled ETL
+       ↓
+Monitoring
+```
+
+Complete Step 1 first and commit it. Then we will refactor `main.py` so it consumes `sources.yaml` instead of hard-coding `hospital_a`.
+
+</details>
+
+<br/><hr/><br/>
